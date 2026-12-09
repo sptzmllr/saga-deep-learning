@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
 //////////////////////////////////////////////////////////
 //                                                      //
 //  dl_tofmapper_py.h                                   //
@@ -27,6 +30,8 @@
 #define HEADER_INCLUDED__dl_tofmapper_py_H
 
 static const char *DL_TOFMapper_Script = R"PY(
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 _TOF_URL     = "https://raw.githubusercontent.com/Moerizzy/TOFMapper/%s/geoseg/models/FTUNetFormer.py"
 _TOF_REF     = "main"   # TODO: pin to a commit once tested
 _TOF_CLASSES = ["Background", "Forest", "Patch", "Linear", "Tree"]

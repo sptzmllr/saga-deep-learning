@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
 //////////////////////////////////////////////////////////
 //                                                      //
 //  dl_flair_py.h                                       //
@@ -22,6 +25,8 @@
 #define HEADER_INCLUDED__dl_flair_py_H
 
 static const char *DL_FLAIR_Script = R"PY(
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 _FLAIR_MODELS = {   # Hugging Face repository, weights file
     "rgbi": ("IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", "FLAIR-INC_rgbi_15cl_resnet34-unet_weights.pth"),
     "rgb" : ("IGNF/FLAIR-INC_rgb_15cl_resnet34-unet" , "FLAIR-INC_rgb_15cl_resnet34-unet_weights.pth" ),

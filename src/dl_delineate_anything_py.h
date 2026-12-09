@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
 //////////////////////////////////////////////////////////
 //                                                      //
 //  dl_delineate_anything_py.h                          //
@@ -26,6 +29,8 @@
 #define HEADER_INCLUDED__dl_delineate_anything_py_H
 
 static const char *DL_DelAny_Script = R"PY(
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 _DELANY_MODELS = {   # Hugging Face repository, file
     "v2": ("MykolaL/DelineateAnything", "DelineateAnythingv2.pt"),
     "v1": ("MykolaL/DelineateAnything", "DelineateAnything.pt"),

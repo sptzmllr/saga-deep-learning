@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
 //////////////////////////////////////////////////////////
 //                                                      //
 //  dl_omnicloudmask_py.h                               //
@@ -11,6 +14,8 @@
 #define HEADER_INCLUDED__dl_omnicloudmask_py_H
 
 static const char *DL_OCM_Script = R"PY(
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 def predict(data, params):
     import numpy as np
 

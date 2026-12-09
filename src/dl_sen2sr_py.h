@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
 //////////////////////////////////////////////////////////
 //                                                      //
 //  dl_sen2sr_py.h                                      //
@@ -22,6 +25,8 @@
 #define HEADER_INCLUDED__dl_sen2sr_py_H
 
 static const char *DL_SEN2SR_Script = R"PY(
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 _S2_ALL = ["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"]
 
 _SEN2SR_MODELS = {   # subfolder on Hugging Face, input bands in model order

@@ -1,58 +1,11 @@
-
-///////////////////////////////////////////////////////////
-//                                                       //
-//                         SAGA                          //
-//                                                       //
-//      System for Automated Geoscientific Analyses      //
-//                                                       //
-//                     Tool Library                      //
-//                 imagery_deeplearning                  //
-//                                                       //
-//-------------------------------------------------------//
-//                                                       //
-//                   TLB_Interface.cpp                   //
-//                                                       //
-//                 Copyright (C) 2023 by                 //
-//                      Olaf Conrad                      //
-//                                                       //
-//-------------------------------------------------------//
-//                                                       //
-// This file is part of 'SAGA - System for Automated     //
-// Geoscientific Analyses'. SAGA is free software; you   //
-// can redistribute it and/or modify it under the terms  //
-// of the GNU General Public License as published by the //
-// Free Software Foundation, either version 2 of the     //	
-// License, or (at your option) any later version.       //
-//                                                       //
-// SAGA is distributed in the hope that it will be       //
-// useful, but WITHOUT ANY WARRANTY; without even the    //
-// implied warranty of MERCHANTABILITY or FITNESS FOR A  //
-// PARTICULAR PURPOSE. See the GNU General Public        //
-// License for more details.                             //
-//                                                       //
-// You should have received a copy of the GNU General    //
-// Public License along with this program; if not, see   //
-// <http://www.gnu.org/licenses/>.                       //
-//                                                       //
-//-------------------------------------------------------//
-//                                                       //
-//    e-mail:     oconrad@saga-gis.org                   //
-//                                                       //
-//    contact:    Olaf Conrad                            //
-//                Institute of Geography                 //
-//                University of Hamburg                  //
-//                Germany                                //
-//                                                       //
-///////////////////////////////////////////////////////////
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
 
 //---------------------------------------------------------
-// 1. Include the appropriate SAGA-API header...
-
 #include <saga_api/saga_api.h>
 
 
 //---------------------------------------------------------
-// 2. Place general tool library information here...
 
 CSG_String Get_Info(int i)
 {
@@ -65,7 +18,7 @@ CSG_String Get_Info(int i)
 		return( _TL("Imagery") );
 
 	case TLB_INFO_Author:
-		return( "SAGA User Group Association" );
+		return( SG_T("Justus Spitzmüller") );
 
 	case TLB_INFO_Description:
 		return( _TW(
@@ -75,7 +28,7 @@ CSG_String Get_Info(int i)
 		));
 
 	case TLB_INFO_Version:
-		return( "1.0" );
+		return( "0.1" );
 
 	case TLB_INFO_Menu_Path:
 		return( _TL("Imagery") );
@@ -84,9 +37,6 @@ CSG_String Get_Info(int i)
 
 
 //---------------------------------------------------------
-// 3. Include the headers of your tools here...
-
-//#include "Image_VI_Distance.h"
 #include "dl_model_run.h"
 #include "dl_omnicloudmask.h"
 #include "dl_delineate_anything.h"
@@ -97,8 +47,6 @@ CSG_String Get_Info(int i)
 
 
 //---------------------------------------------------------
-// 4. Allow your tools to be created here...
-
 CSG_Tool *		Create_Tool(int i)
 {
 	switch( i )
