@@ -47,7 +47,7 @@ jobs:
       # Visual Studio generator: CMake finds MSVC itself, no developer prompt needed
       - name: Configure
         run: |
-          $sdk = "$PWD/saga-${{ matrix.saga }}_msw"
+          $sdk = "$PWD/saga-${{ matrix.saga }}_msw/src"
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
                 -DSAGA_API_INCLUDE="$sdk/include" `
                 -DSAGA_API_LIBRARY="$sdk/saga_api.lib"
