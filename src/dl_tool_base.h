@@ -1,0 +1,93 @@
+//////////////////////////////////////////////////////////
+//                                                      //
+//  dl_tool_base.h                                      //
+//                                                      //
+//  Base class for SAGA tools that run an embedded      //
+//  Python model script (saga-deep-learning protocol).  //
+//  Handles                                             //
+//  the Python parameters, grids -> float32 array,      //
+//  the round trip and reading the result back into     //
+//  grids. A derived tool only declares its bands and   //
+//  options, builds a JSON object with the options and  //
+//  decides what to do with the result bands.           //
+//                                                      //
+//////////////////////////////////////////////////////////
+
+#ifndef HEADER_INCLUDED__dl_tool_base_H
+#define HEADER_INCLUDED__dl_tool_base_H
+
+#include <saga_api/saga_api.h>
+
+#include "dl_process.h"
+
+#include <string>
+#include <vector>
+
+
+//---------------------------------------------------------
+// Python version for uv environments. The same version for
+// all tools lets uv share packages (torch!) between them.
+#define DL_PYTHON_VERSION   "3.12"
+
+// One torch for all tools, so uv keeps a single copy (~3 GB with
+// CUDA on Linux) and an update is a decision made here, not by the
+// day a tool happens to be run first. Empty string: no pin.
+#define DL_TORCH_REQUIREMENT "torch>=2.15,<2.16"
+
+
+//---------------------------------------------------------
+class CDL_Tool_Base : public CSG_Tool_Grid
+{
+public:
+	CDL_Tool_Base(void) {}
+
+	virtual CSG_String      Get_MenuPath        (void)  { return( _TL("Deep Learning") ); }
+
+
+protected:
+
+	// adds node "PYTHON" with RUNNER, EXECUTABLE and (optional) DEVICE
+	void                    Add_Python_Parameters   (bool bDevice = true);
+
+	// "null", "\"cpu\"", "\"cuda\"" or "\"mps\"", to be used in the params JSON
+	std::string             Get_Device_JSON         (void);
+
+	// grids -> float32 (band, row, col), row 0 = north, NaN = NoData. Runs the
+	// protocol script plus Script, results are then in m_Header and m_Result.
+	// nBands_Expected < 0 accepts any band count. bScaled accepts results on a
+	// finer grid (rows and columns times the same integer, see m_Scale and
+	// Get_Result_System()). bTorch adds DL_TORCH_REQUIREMENT to the packages.
+	// Sets the error message itself.
+	bool                    Run_Model               (const char *Script, const std::vector<std::string> &Packages,
+	                                                 const std::vector<CSG_Grid *> &Bands, const std::string &Params_JSON,
+	                                                 int nBands_Expected = -1, bool bScaled = false, bool bTorch = true);
+
+	// grid system of the result: the tool's system, or a finer one with the
+	// same extent if the model returned a scaled result
+	CSG_Grid_System         Get_Result_System       (void);
+
+	// copies result band into pGrid, which must have the result's size (see
+	// Get_Result_System()). NaN, the result's NoData value and pGrid's own
+	// NoData value become NoData
+	bool                    Get_Result              (int Band, CSG_Grid *pGrid);
+
+	CSG_String              Get_Result_Name         (int Band, const CSG_String &Default);
+
+	void                    Free_Result             (void);
+
+	static std::string      to_utf8                 (const CSG_String  &s);
+	static CSG_String       from_utf8               (const std::string &s);
+	static std::string      to_JSON                 (const CSG_String  &s);   // quoted and escaped JSON string
+	static std::string      to_JSON                 (double d);
+
+
+	SDL_Result_Header       m_Header;
+
+	std::vector<char>       m_Result;
+
+	int                     m_Scale = 1;   // result cells per input cell along each axis
+
+};
+
+
+#endif // #ifndef HEADER_INCLUDED__dl_tool_base_H

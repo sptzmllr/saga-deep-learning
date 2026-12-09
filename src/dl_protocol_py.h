@@ -1,0 +1,167 @@
+//////////////////////////////////////////////////////////
+//                                                      //
+//  dl_protocol_py.h                                    //
+//                                                      //
+//  Python side of the saga-deep-learning protocol,     //
+//  shared by all                                       //
+//  tools with an embedded model script. The tool's     //
+//  script is appended to this one and has to define    //
+//                                                      //
+//    def predict(data, params):                        //
+//        # data  : float32 (bands, rows, cols),        //
+//        #         row 0 = north, NaN = NoData         //
+//        # params: dict from the tool, plus 'cellsize' //
+//        return array, names, nodata                   //
+//                                                      //
+//  and end with 'run(predict)'. 'array' is (bands,     //
+//  rows, cols) or (rows, cols), rows and cols may be   //
+//  the input's times the same integer (super-res.),    //
+//  of uint8, int16, uint16,                            //
+//  int32, float32 or float64, 'names' a list of band   //
+//  names, 'nodata' a number, float("nan") or None.     //
+//  log(text) and progress(percent) may be used.        //
+//                                                      //
+//  Frames: [1 byte type][uint64 little endian][payload]//
+//  in : H (request JSON), D (float32 data)             //
+//  out: L (log), P (progress), E (error),              //
+//       H (result header), D (result data)             //
+//                                                      //
+//  MSVC limits a single string literal to ~16 KB.      //
+//                                                      //
+//////////////////////////////////////////////////////////
+
+#ifndef HEADER_INCLUDED__dl_protocol_py_H
+#define HEADER_INCLUDED__dl_protocol_py_H
+
+static const char *DL_Protocol_Script = R"PY(
+import json, math, os, struct, sys, threading, time, traceback
+
+# Frames go to the real stdout. Everything else that wants to print
+# (print, tqdm, warnings, C libraries) is sent to stderr instead.
+if os.name == "nt":
+    import msvcrt
+    msvcrt.setmode(0, os.O_BINARY)
+    msvcrt.setmode(1, os.O_BINARY)
+
+_OUT = os.fdopen(os.dup(1), "wb")
+os.dup2(2, 1)
+sys.stdout = sys.stderr
+_IN = sys.stdin.buffer
+_LOCK = threading.Lock()
+_PROGRESS = [0.0]
+_DTYPES = ("uint8", "int16", "uint16", "int32", "float32", "float64")
+
+
+def send(kind, payload=b""):
+    if isinstance(payload, str):
+        payload = payload.encode("utf-8")
+    with _LOCK:
+        _OUT.write(kind.encode("ascii") + struct.pack("<Q", len(payload)))
+        _OUT.write(payload)
+        _OUT.flush()
+
+
+def log(text):
+    send("L", str(text))
+
+
+def progress(percent):
+    _PROGRESS[0] = float(percent)
+    send("P", "%.1f" % _PROGRESS[0])
+
+
+def _cache_dir(*parts):
+    # where tools keep downloaded models or code: $SAGA_DEEP_LEARNING_CACHE, else the user's cache
+    if os.environ.get("SAGA_DEEP_LEARNING_CACHE"):
+        base = os.environ["SAGA_DEEP_LEARNING_CACHE"]
+    elif os.name == "nt":
+        base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "saga-deep-learning")
+    else:
+        base = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "saga-deep-learning")
+    return os.path.join(base, *parts)
+
+
+def _heartbeat():
+    # SAGA can only cancel when a frame arrives, so keep sending
+    # the current progress while the model is busy
+    while True:
+        time.sleep(1.0)
+        try:
+            send("P", "%.1f" % _PROGRESS[0])
+        except Exception:
+            return
+
+
+def _read_exact(n):
+    buf = bytearray(n)
+    view = memoryview(buf)
+    got = 0
+    while got < n:
+        k = _IN.readinto(view[got:])
+        if not k:
+            raise EOFError("input ended after %d of %d bytes" % (got, n))
+        got += k
+    return buf
+
+
+def _read_frame():
+    head = _read_exact(9)
+    return chr(head[0]), _read_exact(struct.unpack("<Q", bytes(head[1:]))[0])
+
+
+def run(predict):
+    try:
+        kind, raw = _read_frame()
+        if kind != "H":
+            raise RuntimeError("expected request header, got frame '%s'" % kind)
+        request = json.loads(raw.decode("utf-8"))
+        nbands, nrows, ncols = request["shape"]
+        params = dict(request.get("params") or {})
+        params.setdefault("cellsize", request.get("cellsize"))
+
+        kind, raw = _read_frame()
+        if kind != "D":
+            raise RuntimeError("expected data frame, got frame '%s'" % kind)
+
+        # input is complete, from here on we may talk
+        threading.Thread(target=_heartbeat, daemon=True).start()
+        progress(1)
+
+        import numpy as np
+
+        data = np.frombuffer(raw, dtype="<f4").reshape(nbands, nrows, ncols)
+        del raw
+
+        out, names, nodata = predict(data, params)
+        del data
+
+        out = np.asarray(out)
+        if out.ndim == 2:
+            out = out[None]
+        # same grid, or a finer one: rows and columns times the same integer
+        f = out.shape[1] // nrows if out.ndim == 3 else 0
+        if out.ndim != 3 or f < 1 or out.shape[1:] != (nrows * f, ncols * f):
+            raise RuntimeError("predict() returned shape %s, expected (bands, %d, %d) or an integer multiple" % (out.shape, nrows, ncols))
+        if out.dtype.name not in _DTYPES:
+            out = out.astype(np.float32)
+
+        header = "shape %d %d %d\ndtype %s\n" % (out.shape[0], out.shape[1], out.shape[2], out.dtype.name)
+        if nodata is not None:
+            header += "nodata %s\n" % ("nan" if isinstance(nodata, float) and math.isnan(nodata) else repr(nodata))
+        header += "".join("name %s\n" % name for name in (names or []))
+
+        progress(100)
+        send("H", header)
+        send("D", memoryview(np.ascontiguousarray(out)).cast("B"))
+
+    except BaseException as e:
+        try:
+            send("E", "".join(traceback.format_exception(type(e), e, e.__traceback__)))
+        except Exception:
+            pass
+        sys.exit(1)
+
+# ---- model script ----
+)PY";
+
+#endif // #ifndef HEADER_INCLUDED__dl_protocol_py_H

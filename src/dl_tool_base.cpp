@@ -1,0 +1,324 @@
+//////////////////////////////////////////////////////////
+//                                                      //
+//  dl_tool_base.cpp                                    //
+//                                                      //
+//////////////////////////////////////////////////////////
+
+#include "dl_tool_base.h"
+#include "dl_protocol_py.h"
+
+#include <cmath>
+#include <cstdio>
+
+
+///////////////////////////////////////////////////////////
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+std::string CDL_Tool_Base::to_utf8(const CSG_String &s)
+{
+	return( s.to_StdString() );
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::from_utf8(const std::string &s)
+{
+	return( CSG_String::from_UTF8(s.c_str(), s.size()) );   // static
+}
+
+//---------------------------------------------------------
+std::string CDL_Tool_Base::to_JSON(const CSG_String &s)
+{
+	std::string In = to_utf8(s), Out = "\"";
+
+	for(size_t i=0; i<In.size(); i++)
+	{
+		unsigned char c = (unsigned char)In[i];
+
+		switch( c )
+		{
+		case '"' : Out += "\\\""; break;
+		case '\\': Out += "\\\\"; break;
+		case '\n': Out += "\\n" ; break;
+		case '\r': Out += "\\r" ; break;
+		case '\t': Out += "\\t" ; break;
+		default  :
+			if( c < 0x20 ) { char u[8]; snprintf(u, sizeof(u), "\\u%04x", c); Out += u; }
+			else           { Out += (char)c; }
+		}
+	}
+
+	return( Out + "\"" );
+}
+
+//---------------------------------------------------------
+std::string CDL_Tool_Base::to_JSON(double d)
+{
+	if( !std::isfinite(d) ) { return( "null" ); }
+
+	char s[32]; snprintf(s, sizeof(s), "%.17g", d);
+
+	for(char *p=s; *p; p++) { if( *p == ',' ) { *p = '.'; } }   // in case of a locale with decimal comma
+
+	return( s );
+}
+
+
+///////////////////////////////////////////////////////////
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
+{
+	Parameters.Add_Node("", "PYTHON", _TL("Python"), _TL(""));
+
+	if( bDevice )
+	{
+		Parameters.Add_Choice("PYTHON",
+			"DEVICE"    , _TL("Device"),
+			_TL("'automatic' prefers CUDA, then Apple MPS, then CPU."),
+			CSG_String::Format("%s|%s|%s|%s",
+				_TL("automatic"),
+				_TL("CPU"),
+				_TL("CUDA (NVIDIA)"),
+				_TL("MPS (Apple)")
+			), 0
+		);
+	}
+
+	Parameters.Add_Choice("PYTHON",
+		"RUNNER"    , _TL("Run with"),
+		_TL("With 'uv' a Python environment with all dependencies is created automatically on the first run (needs internet, can take a few minutes). "
+		    "With 'Python interpreter' the required packages must already be installed there."),
+		CSG_String::Format("%s|%s",
+			_TL("uv"),
+			_TL("Python interpreter")
+		), 0
+	);
+
+	Parameters.Add_FilePath("PYTHON",
+		"EXECUTABLE", _TL("Executable"),
+		_TL("Full path of uv or python. Leave empty to search 'uv' or 'python' in PATH."),
+		CSG_String::Format("%s|*.*", _TL("All Files"))
+	);
+}
+
+//---------------------------------------------------------
+std::string CDL_Tool_Base::Get_Device_JSON(void)
+{
+	const char *Devices[] = { "null", "\"cpu\"", "\"cuda\"", "\"mps\"" };
+
+	int i = Parameters("DEVICE") ? Parameters("DEVICE")->asInt() : 0;
+
+	return( Devices[i >= 0 && i < 4 ? i : 0] );
+}
+
+
+///////////////////////////////////////////////////////////
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string> &_Packages,
+	const std::vector<CSG_Grid *> &Bands, const std::string &Params_JSON, int nBands_Expected, bool bScaled, bool bTorch)
+{
+	std::vector<std::string> Packages(_Packages);
+
+	if( bTorch && *DL_TORCH_REQUIREMENT )
+	{
+		Packages.push_back(DL_TORCH_REQUIREMENT);
+	}
+
+	Free_Result();
+
+	const int NX = Get_NX(), NY = Get_NY(), nBands = (int)Bands.size();
+
+	if( nBands < 1 )
+	{
+		Error_Set(_TL("no input bands")); return( false );
+	}
+
+	//-----------------------------------------------------
+	std::vector<std::string> Cmd = DL_Python_Command(
+		Parameters("RUNNER")->asInt() == 0,
+		to_utf8(Parameters("EXECUTABLE")->asString()),
+		DL_PYTHON_VERSION, Packages,
+		std::string(DL_Protocol_Script) + Script
+	);
+
+	std::string Request = "{\"version\": 1, \"shape\": ["
+		+ std::to_string(nBands) + ", " + std::to_string(NY) + ", " + std::to_string(NX)
+		+ "], \"dtype\": \"float32\", \"cellsize\": " + to_JSON(Get_Cellsize())
+		+ ", \"params\": " + (Params_JSON.empty() ? std::string("{}") : Params_JSON) + "}";
+
+	//-----------------------------------------------------
+	Process_Set_Text(_TL("preparing data"));
+
+	std::vector<float> Data((size_t)nBands * NY * NX);
+
+	for(int b=0; b<nBands; b++)
+	{
+		CSG_Grid *pGrid = Bands[b];
+
+		#pragma omp parallel for
+		for(int y=0; y<NY; y++)
+		{
+			int yy = NY - 1 - y;   // SAGA row 0 is the southernmost
+
+			float *pRow = Data.data() + ((size_t)b * NY + y) * NX;
+
+			for(int x=0; x<NX; x++)
+			{
+				pRow[x] = pGrid->is_NoData(x, yy) ? NAN : pGrid->asFloat(x, yy);
+			}
+		}
+	}
+
+	//-----------------------------------------------------
+	CSG_String Running = CSG_String::Format("%s: %s", _TL("running"), Get_Name().c_str());
+
+	Process_Set_Text(Running);
+
+	bool bSetup = false;   // true while uv prepares the environment
+
+	SDL_Callbacks Callbacks;
+
+	Callbacks.Setup    = [this, &bSetup](const std::string &Line, double Percent)
+	{
+		if( !bSetup )
+		{
+			bSetup = true;
+
+			Process_Set_Text(_TL("preparing Python environment (first run downloads packages)"));
+		}
+
+		Message_Add(from_utf8(Line));
+
+		if( Percent >= 0. )
+		{
+			Set_Progress(Percent, 100.);
+		}
+	};
+
+	Callbacks.Log      = [this, &bSetup, &Running](const std::string &Text)
+	{
+		if( bSetup ) { bSetup = false; Process_Set_Text(Running); }
+
+		Message_Add(from_utf8(Text));
+	};
+
+	Callbacks.Progress = [this, &bSetup, &Running](double Percent)
+	{
+		if( bSetup ) { bSetup = false; Process_Set_Text(Running); }
+
+		return( Set_Progress(Percent, 100.) );
+	};
+
+	Callbacks.Idle     = [this](void)
+	{
+		return( Process_Get_Okay(false) );
+	};
+
+	std::string Error;
+
+	bool bOkay = DL_Run_Model(Cmd, Request, Data.data(), Data.size(), m_Header, m_Result, Callbacks, Error);
+
+	std::vector<float>().swap(Data);   // free the input copy before the output is built
+
+	if( !bOkay )
+	{
+		Free_Result(); Error_Set(from_utf8(Error)); return( false );
+	}
+
+	// same grid, or (bScaled) rows and columns times the same integer
+	m_Scale = m_Header.nRows / NY;
+
+	bool bShape = m_Header.nRows == NY * m_Scale && m_Header.nCols == NX * m_Scale && m_Scale >= 1 && (bScaled || m_Scale == 1);
+
+	if( !bShape || (nBands_Expected >= 0 && m_Header.nBands != nBands_Expected) )
+	{
+		Error_Fmt("%s: %d x %d x %d", _TL("unexpected result shape"), m_Header.nBands, m_Header.nRows, m_Header.nCols);
+
+		Free_Result(); return( false );
+	}
+
+	return( true );
+}
+
+//---------------------------------------------------------
+// same extent, cell size divided by the scale factor
+CSG_Grid_System CDL_Tool_Base::Get_Result_System(void)
+{
+	if( m_Scale <= 1 )
+	{
+		return( Get_System() );
+	}
+
+	double Cellsize = Get_Cellsize() / m_Scale;
+
+	return( CSG_Grid_System(Cellsize,
+		Get_XMin() - 0.5 * Get_Cellsize() + 0.5 * Cellsize,   // SAGA's extent refers to cell centres
+		Get_YMin() - 0.5 * Get_Cellsize() + 0.5 * Cellsize,
+		Get_NX() * m_Scale, Get_NY() * m_Scale
+	));
+}
+
+//---------------------------------------------------------
+bool CDL_Tool_Base::Get_Result(int Band, CSG_Grid *pGrid)
+{
+	if( !pGrid || Band < 0 || Band >= m_Header.nBands || m_Result.empty() )
+	{
+		return( false );
+	}
+
+	const int NX = m_Header.nCols, NY = m_Header.nRows;
+
+	if( pGrid->Get_NX() != NX || pGrid->Get_NY() != NY )
+	{
+		return( false );
+	}
+
+	bool bNoData = m_Header.bNoData && !std::isnan(m_Header.NoData);
+
+	#pragma omp parallel for
+	for(int y=0; y<NY; y++)
+	{
+		int yy = NY - 1 - y;
+
+		size_t i = ((size_t)Band * NY + y) * NX;
+
+		for(int x=0; x<NX; x++, i++)
+		{
+			double v = m_Header.Get_Value(m_Result.data(), i);
+
+			if( std::isnan(v) || (bNoData && v == m_Header.NoData) )
+			{
+				pGrid->Set_NoData(x, yy);
+			}
+			else
+			{
+				pGrid->Set_Value(x, yy, v);   // equals pGrid's NoData value -> NoData anyway
+			}
+		}
+	}
+
+	return( true );
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::Get_Result_Name(int Band, const CSG_String &Default)
+{
+	return( Band >= 0 && Band < (int)m_Header.Names.size() ? from_utf8(m_Header.Names[Band]) : Default );
+}
+
+//---------------------------------------------------------
+void CDL_Tool_Base::Free_Result(void)
+{
+	m_Header = SDL_Result_Header();
+
+	std::vector<char>().swap(m_Result);
+
+	m_Scale = 1;
+}
