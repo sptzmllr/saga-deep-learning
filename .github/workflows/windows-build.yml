@@ -23,12 +23,12 @@ jobs:
         saga: ["9.14.3"]      # add new SAGA versions here
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       #-----------------------------------------------------
       # SAGA binaries: only include/ and saga_api.lib are needed
       - name: Cache SAGA binaries
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         id: saga
         with:
           path: saga-${{ matrix.saga }}_msw
@@ -47,8 +47,8 @@ jobs:
       # Visual Studio generator: CMake finds MSVC itself, no developer prompt needed
       - name: Configure
         run: |
-          $sdk = "$PWD/saga-${{ matrix.saga }}_msw/src"
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+          $sdk = "$PWD/saga-${{ matrix.saga }}_msw"
+          cmake -S src -B build -G "Visual Studio 17 2022" -A x64 `
                 -DSAGA_API_INCLUDE="$sdk/include" `
                 -DSAGA_API_LIBRARY="$sdk/saga_api.lib"
 
@@ -57,7 +57,7 @@ jobs:
 
       #-----------------------------------------------------
       - name: Upload DLL
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: imagery_deep_learning-saga${{ matrix.saga }}-win64
           path: build/**/Release/*.dll
