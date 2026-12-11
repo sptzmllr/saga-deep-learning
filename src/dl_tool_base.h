@@ -84,6 +84,10 @@ protected:
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, int    Value);
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, double Value);
 
+	void Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData = false );
+	CSG_String 				Get_Classes_Description(void);
+	CSG_Table 				Get_Classes_LUT(void);
+
 	static std::string      to_utf8                 (const CSG_String  &s);
 	static CSG_String       from_utf8               (const std::string &s);
 	static std::string      to_JSON                 (const CSG_String  &s);   // quoted and escaped JSON string
@@ -95,6 +99,21 @@ protected:
 	std::vector<char>       m_Result;
 
 	int                     m_Scale = 1;   // result cells per input cell along each axis
+
+private:
+
+	CSG_Table m_Classes;
+	
+	void _Create_Classes_Table(void)
+	{
+		m_Classes.Add_Field("Color"      , SG_DATATYPE_Color );
+		m_Classes.Add_Field("Name"       , SG_DATATYPE_String);
+		//m_Classes.Add_Field("Description", SG_DATATYPE_String);
+		//m_Classes.Add_Field("Minimum"    , SG_DATATYPE_Double);
+		//m_Classes.Add_Field("Maximum"    , SG_DATATYPE_Double);
+		m_Classes.Add_Field("Value"    , SG_DATATYPE_Int);
+		m_Classes.Add_Field("NoData"     , SG_DATATYPE_Bit   );
+	}
 
 };
 

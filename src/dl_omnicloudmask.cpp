@@ -51,6 +51,16 @@ CDL_OmniCloudMask::CDL_OmniCloudMask(void)
 	Add_Reference("https://omnicloudmask.readthedocs.io"     , SG_T("OmniCloudMask Documentation"));
 	Add_Reference("https://docs.astral.sh/uv/"                , SG_T("uv Python package manager"));
 
+	Add_Classification_Class( 0, _TL("Clear"       ), SG_COLOR_NONE 		   , true );
+	Add_Classification_Class( 1, _TL("Thick Cloud" ), SG_GET_RGB(255, 255, 255) );
+	Add_Classification_Class( 2, _TL("Thin Cloud"  ), SG_GET_RGB(170, 170, 170) );
+	Add_Classification_Class( 3, _TL("Cloud Shadow"), SG_GET_RGB( 60,  60,  60) );
+
+	CSG_String HTML = Get_Classes_Description();
+	
+	Add_Dynamic_Description(HTML);
+
+
 	//-----------------------------------------------------
 	Parameters.Add_Grid("", "RED"  , _TL("Red"          ), _TL(""), PARAMETER_INPUT);
 	Parameters.Add_Grid("", "GREEN", _TL("Green"        ), _TL(""), PARAMETER_INPUT);
@@ -201,34 +211,14 @@ bool CDL_OmniCloudMask::On_Execute(void)
 //---------------------------------------------------------
 void CDL_OmniCloudMask::_Set_Classes_LUT(CSG_Grid *pClasses)
 {
-	CSG_Parameter *pLUT = DataObject_Get_Parameter(pClasses, "LUT");
 
-	if( !pLUT || !pLUT->asTable() )
+	CSG_Table *pLUT = DataObject_Get_Classification(pClasses);
+
+	if( pLUT )
 	{
-		return;
+		CSG_Table LUT = Get_Classes_LUT();
+		pLUT->Assign(&LUT);
+		DataObject_Set_Classification(pClasses, pLUT);
+
 	}
-
-	struct { int Value; CSG_String Name; long Color; } Classes[4] =
-	{
-		{ 0, _TL("Clear"       ), SG_GET_RGB( 60, 160,  60) },
-		{ 1, _TL("Thick Cloud" ), SG_GET_RGB(255, 255, 255) },
-		{ 2, _TL("Thin Cloud"  ), SG_GET_RGB(170, 200, 255) },
-		{ 3, _TL("Cloud Shadow"), SG_GET_RGB( 60,  60,  60) }
-	};
-
-	CSG_Table &LUT = *pLUT->asTable(); LUT.Del_Records();
-
-	for(int i=0; i<4; i++)
-	{
-		CSG_Table_Record &Class = *LUT.Add_Record();
-
-		Class.Set_Value(0, Classes[i].Color);   // color
-		Class.Set_Value(1, Classes[i].Name );   // name
-		Class.Set_Value(2, ""              );   // description
-		Class.Set_Value(3, Classes[i].Value);   // minimum
-		Class.Set_Value(4, Classes[i].Value);   // maximum
-	}
-
-	DataObject_Set_Parameter(pClasses, pLUT);
-	DataObject_Set_Parameter(pClasses, "COLORS_TYPE", 1);   // classified
 }

@@ -376,3 +376,89 @@ CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, d
 	return( pChild );
 }
 
+//---------------------------------------------------------
+void CDL_Tool_Base::Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData )
+{
+	if( m_Classes.Get_Field_Count() == 0 && m_Classes.Get_Count() == 0 )
+	{
+		_Create_Classes_Table();
+	}
+
+	CSG_Table_Record *pRecord = m_Classes.Add_Record();
+
+	if( pRecord == NULL ){ return; }
+
+	pRecord->Set_Value(0, Color   );
+	pRecord->Set_Value(1, Label   );
+	pRecord->Set_Value(2, Value   );
+	pRecord->Set_Value(3, bNoData );
+
+
+	return;
+}
+
+CSG_String CDL_Tool_Base::Get_Classes_Description(void)
+{
+	if( m_Classes.Get_Count() == 0 )
+	{
+		return( "" );
+	}
+
+	CSG_String HTML = CSG_String::Format("\n<table border=\"1\" width=\"100%%\"><tr><th>%s</th><th>%s</th><th>%s</th></tr>", _TL("Class"), _TL("Value"), _TL("Color"));
+
+	for( int i=0; i<m_Classes.Get_Count(); i++ )
+	{
+		CSG_Table_Record *pClass = m_Classes.Get_Record(i);
+		HTML += CSG_String::Format("<tr><td>%s</td><td>%d</td>", pClass->asString(1), pClass->asInt(2)); 
+		
+		if( pClass->asInt(3) == 1 )
+		{
+			HTML += CSG_String::Format("<td>%s</td></tr>", _TL("NoData"));
+		}
+		else
+		{
+			DWORD Color = pClass->asDWord(0);
+			CSG_String Hex = SG_Color_To_Text(Color,true);
+			HTML += CSG_String::Format("<td bgcolor=\"%s\"></td></tr>", Hex.c_str());
+		}
+		
+	}
+
+	HTML += "</table>";
+
+	return( HTML );
+}
+
+CSG_Table CDL_Tool_Base::Get_Classes_LUT(void)
+{
+	CSG_Table LUT;
+	LUT.Add_Field("Color"      , SG_DATATYPE_Color );
+	LUT.Add_Field("Name"       , SG_DATATYPE_String);
+	LUT.Add_Field("Description", SG_DATATYPE_String);
+	LUT.Add_Field("Minimum"    , SG_DATATYPE_Double);
+	LUT.Add_Field("Maximum"    , SG_DATATYPE_Double);
+	
+	if( m_Classes.Get_Count() == 0 )
+	{
+		return( LUT );
+	}
+
+	for( int i=0; i<m_Classes.Get_Count(); i++ )
+	{
+		CSG_Table_Record *pClass = m_Classes.Get_Record(i);
+		if( pClass->asInt(3) == 0 )
+		{
+			CSG_Table_Record *pClassLUT = LUT.Add_Record();
+			
+			pClassLUT->Set_Value(0, pClass->asDWord(0) );
+			pClassLUT->Set_Value(1, pClass->asString(1) );
+			pClassLUT->Set_Value(2, pClass->asString(1) );
+			pClassLUT->Set_Value(3, pClass->asDouble(2) );
+			pClassLUT->Set_Value(4, pClass->asDouble(2) );
+		}
+		
+	}
+
+	return( LUT );
+
+}

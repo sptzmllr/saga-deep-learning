@@ -64,6 +64,24 @@ CDL_FLAIR::CDL_FLAIR(void)
 	Add_Reference("https://github.com/IGNF/FLAIR-1"                              , SG_T("FLAIR-1 on GitHub"));
 	Add_Reference("https://huggingface.co/IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", SG_T("Model card (RGBI)"));
 
+	// FIXME This are the 12 class model classes. Find the color of the other classes 
+	Add_Classification_Class(  1, _TL("Building"				), SG_GET_RGB(219,  14, 154) );
+	Add_Classification_Class(  2, _TL("Pervious surface"		), SG_GET_RGB(147, 142, 123) );
+	Add_Classification_Class(  3, _TL("Impervious surface"		), SG_GET_RGB(248,  12,   0) );
+	Add_Classification_Class(  4, _TL("Bare soil"				), SG_GET_RGB(169, 113,   1) );
+	Add_Classification_Class(  5, _TL("Water"					), SG_GET_RGB( 21,  83, 174) );
+	Add_Classification_Class(  6, _TL("Coniferous"				), SG_GET_RGB( 25,  74,  38) );
+	Add_Classification_Class(  7, _TL("Deciduous"				), SG_GET_RGB( 70, 228, 131) );
+	Add_Classification_Class(  8, _TL("Brushwood"				), SG_GET_RGB(243, 166,  13) );
+	Add_Classification_Class(  9, _TL("Vineyard"				), SG_GET_RGB(102,   0, 130) );
+	Add_Classification_Class( 10, _TL("Herbaceous vegetation"	), SG_GET_RGB( 85, 255,   0) );
+	Add_Classification_Class( 11, _TL("Agricultural land"		), SG_GET_RGB(255, 243,  13) );
+	Add_Classification_Class( 12, _TL("Plowed land"				), SG_GET_RGB(228, 223, 124) );
+	Add_Classification_Class( 13, _TL("Other"					), SG_GET_RGB(  0,   0,   0) );
+	
+
+	
+	Add_Dynamic_Description(Get_Classes_Description());
 	//-----------------------------------------------------
 	Parameters.Add_Grid("", "RED"  , _TL("Red"          ), _TL(""), PARAMETER_INPUT);
 	Parameters.Add_Grid("", "GREEN", _TL("Green"        ), _TL(""), PARAMETER_INPUT);
@@ -88,10 +106,10 @@ CDL_FLAIR::CDL_FLAIR(void)
 	Parameters.Add_Choice("MODEL",
 		"VERSION"       , _TL("Model"),
 		_TL(""),
-		CSG_String::Format("%s|%s",
-			_TL("RGBI (red, green, blue, near infrared)"),
-			_TL("RGB (red, green, blue)")
-		), 0
+		CSG_String::Format("{rgb}%s|{rgbi}%s",
+			_TL("RGB (red, green, blue)"),
+			_TL("RGBI (red, green, blue, near infrared)")
+		), 1
 	);
 
 	Parameters.Add_Choice("MODEL",
@@ -146,7 +164,7 @@ int CDL_FLAIR::On_Parameters_Enable(CSG_Parameters *pParameters, CSG_Parameter *
 
 	if( pParameter->Cmp_Identifier("VERSION") )
 	{
-		pParameters->Set_Enabled("NIR", pParameter->asInt() == 0);
+		pParameters->Set_Enabled("NIR", pParameter->asInt() == 1);
 	}
 
 	return( CDL_Tool_Base::On_Parameters_Enable(pParameters, pParameter) );
@@ -160,7 +178,7 @@ int CDL_FLAIR::On_Parameters_Enable(CSG_Parameters *pParameters, CSG_Parameter *
 //---------------------------------------------------------
 bool CDL_FLAIR::On_Execute(void)
 {
-	bool bRGBI = Parameters("VERSION")->asInt() == 0;
+	bool bRGBI = Parameters("VERSION")->asInt() == 1;
 
 	std::vector<CSG_Grid *> Bands =
 	{
@@ -189,25 +207,32 @@ bool CDL_FLAIR::On_Execute(void)
 	}
 
 	//-----------------------------------------------------
-	std::string Min = "null", Max = "null";
+	
+	CSG_MetaData Params; CSG_String Params_JSON;
 
-	if( Parameters("SCALING")->asInt() == 1 )
+	Add_JSON( Params, "device"		 , Get_Device_JSON().c_str() 						   );
+	Add_JSON( Params, "model"		 , Parameters("VERSION"		 )->asChoice()->Get_Data() );
+	Add_JSON( Params, "margin"	 	 , Parameters("MARGIN"	     )->asInt()				   );
+	Add_JSON( Params, "batch_size"	 , Parameters("BATCH_SIZE"	 )->asInt()				   );
+	Add_JSON( Params, "half"	 	 , Parameters("HALF"		 )->asBool() 			   );
+
+	if( Parameters("SCALING")->asInt() == 0 )
 	{
-		Min = to_JSON(Parameters("RANGE")->asRange()->Get_Min());
-		Max = to_JSON(Parameters("RANGE")->asRange()->Get_Max());
+		Add_JSON( Params, "min", "" ); 
+		Add_JSON( Params, "max", "" );
+	}
+	else
+	{
+		Add_JSON( Params, "min", Parameters("RANGE")->asRange()->Get_Min() ); 
+		Add_JSON( Params, "max", Parameters("RANGE")->asRange()->Get_Max() );
+	}
+	
+	if( !Params.to_JSON(Params_JSON) )
+	{
+		return( false );
 	}
 
-	std::string Params = std::string("{")
-		+  "\"device\": "     + Get_Device_JSON()
-		+ ", \"model\": "     + (bRGBI ? "\"rgbi\"" : "\"rgb\"")
-		+ ", \"min\": "       + Min
-		+ ", \"max\": "       + Max
-		+ ", \"margin\": "    + std::to_string(Parameters("MARGIN"    )->asInt())
-		+ ", \"batch_size\": "+ std::to_string(Parameters("BATCH_SIZE")->asInt())
-		+ ", \"half\": "      + (Parameters("HALF")->asBool() ? "true" : "false")
-		+ "}";
-
-	if( !Run_Model(DL_FLAIR_Script, FLAIR_PACKAGES, Bands, Params, 2) )
+	if( !Run_Model(DL_FLAIR_Script, FLAIR_PACKAGES, Bands, Params_JSON.to_StdString(), 2) )
 	{
 		return( false );
 	}
@@ -246,45 +271,33 @@ bool CDL_FLAIR::On_Execute(void)
 // the FLAIR-1 README, check against the original if it matters)
 void CDL_FLAIR::_Set_Classes_LUT(CSG_Grid *pClasses)
 {
-	CSG_Parameter *pLUT = DataObject_Get_Parameter(pClasses, "LUT");
+	CSG_Table *pLUT = DataObject_Get_Classification(pClasses);
 
-	if( !pLUT || !pLUT->asTable() )
+	if( pLUT )
 	{
-		return;
+		CSG_Table LUT = Get_Classes_LUT();
+		pLUT->Assign(&LUT);
+		DataObject_Set_Classification(pClasses, pLUT);
+
 	}
 
-	struct { int Value; CSG_String Name; long Color; } Classes[15] =
-	{
-		{  1, _TL("Building"            ), SG_GET_RGB(219,  14, 154) },
-		{  2, _TL("Pervious Surface"    ), SG_GET_RGB(147, 142, 123) },
-		{  3, _TL("Impervious Surface"  ), SG_GET_RGB(248,  12,   0) },
-		{  4, _TL("Bare Soil"           ), SG_GET_RGB(169, 113,   1) },
-		{  5, _TL("Water"               ), SG_GET_RGB( 21,  83, 174) },
-		{  6, _TL("Coniferous"          ), SG_GET_RGB( 25,  74,  38) },
-		{  7, _TL("Deciduous"           ), SG_GET_RGB( 70, 228, 131) },
-		{  8, _TL("Brushwood"           ), SG_GET_RGB(243, 166,  13) },
-		{  9, _TL("Vineyard"            ), SG_GET_RGB(102,   0, 130) },
-		{ 10, _TL("Herbaceous Vegetation"), SG_GET_RGB( 85, 255,   0) },
-		{ 11, _TL("Agricultural Land"   ), SG_GET_RGB(255, 243,  13) },
-		{ 12, _TL("Plowed Land"         ), SG_GET_RGB(228, 223, 124) },
-		{ 13, _TL("Swimming Pool"       ), SG_GET_RGB( 61, 230, 235) },
-		{ 14, _TL("Snow"                ), SG_GET_RGB(255, 255, 255) },
-		{ 18, _TL("Greenhouse"          ), SG_GET_RGB(153, 153, 255) }
-	};
+	//struct { int Value; CSG_String Name; long Color; } Classes[15] =
+	//{
+	//	{  1, _TL("Building"            ), SG_GET_RGB(219,  14, 154) },
+	//	{  2, _TL("Pervious Surface"    ), SG_GET_RGB(147, 142, 123) },
+	//	{  3, _TL("Impervious Surface"  ), SG_GET_RGB(248,  12,   0) },
+	//	{  4, _TL("Bare Soil"           ), SG_GET_RGB(169, 113,   1) },
+	//	{  5, _TL("Water"               ), SG_GET_RGB( 21,  83, 174) },
+	//	{  6, _TL("Coniferous"          ), SG_GET_RGB( 25,  74,  38) },
+	//	{  7, _TL("Deciduous"           ), SG_GET_RGB( 70, 228, 131) },
+	//	{  8, _TL("Brushwood"           ), SG_GET_RGB(243, 166,  13) },
+	//	{  9, _TL("Vineyard"            ), SG_GET_RGB(102,   0, 130) },
+	//	{ 10, _TL("Herbaceous Vegetation"), SG_GET_RGB( 85, 255,   0) },
+	//	{ 11, _TL("Agricultural Land"   ), SG_GET_RGB(255, 243,  13) },
+	//	{ 12, _TL("Plowed Land"         ), SG_GET_RGB(228, 223, 124) },
+	//	{ 13, _TL("Swimming Pool"       ), SG_GET_RGB( 61, 230, 235) },
+	//	{ 14, _TL("Snow"                ), SG_GET_RGB(255, 255, 255) },
+	//	{ 18, _TL("Greenhouse"          ), SG_GET_RGB(153, 153, 255) }
+	//};
 
-	CSG_Table &LUT = *pLUT->asTable(); LUT.Del_Records();
-
-	for(int i=0; i<15; i++)
-	{
-		CSG_Table_Record &Class = *LUT.Add_Record();
-
-		Class.Set_Value(0, Classes[i].Color);   // color
-		Class.Set_Value(1, Classes[i].Name );   // name
-		Class.Set_Value(2, ""              );   // description
-		Class.Set_Value(3, Classes[i].Value);   // minimum
-		Class.Set_Value(4, Classes[i].Value);   // maximum
-	}
-
-	DataObject_Set_Parameter(pClasses, pLUT);
-	DataObject_Set_Parameter(pClasses, "COLORS_TYPE", 1);   // classified
 }
