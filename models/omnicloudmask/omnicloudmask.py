@@ -1,20 +1,14 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 J. Spitzmueller
-
-//////////////////////////////////////////////////////////
-//                                                      //
-//  dl_omnicloudmask_py.h                               //
-//                                                      //
-//  Model part of the OmniCloudMask tool. Appended to   //
-//  DL_Protocol_Script (dl_protocol_py.h).              //
-//                                                      //
-//////////////////////////////////////////////////////////
-
-#ifndef HEADER_INCLUDED__dl_omnicloudmask_py_H
-#define HEADER_INCLUDED__dl_omnicloudmask_py_H
-
-static const char *DL_OCM_Script = R"PY(
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 J. Spitzmueller
+
+#//////////////////////////////////////////////////////////
+#//                                                      //
+#//  dl_omnicloudmask_py.h                               //
+#//                                                      //
+#//  Model part of the OmniCloudMask tool. Appended to   //
+#//  DL_Protocol_Script (dl_protocol_py.h).              //
+#//                                                      //
+#//////////////////////////////////////////////////////////
 
 def predict(data, params):
     import numpy as np
@@ -75,6 +69,3 @@ def predict(data, params):
 
 
 run(predict)
-)PY";
-
-#endif // #ifndef HEADER_INCLUDED__dl_omnicloudmask_py_H

@@ -7,8 +7,8 @@
 //                                                      //
 //////////////////////////////////////////////////////////
 
-#include "dl_flair.h"
-#include "dl_flair_py.h"
+#include "flair_lc.h"
+#include "flair_lc_py.h"
 
 #include <cmath>
 
@@ -241,7 +241,7 @@ bool CDL_FLAIR::On_Execute(void)
 		return( false );
 	}
 
-	if( !Run_Model(DL_FLAIR_Script, FLAIR_PACKAGES, Bands, Params_JSON.to_StdString(), 2) )
+	if( !Run_Model(FLAIR_Script, FLAIR_PACKAGES, Bands, Params_JSON.to_StdString(), 2) )
 	{
 		return( false );
 	}

@@ -7,8 +7,8 @@
 //                                                      //
 //////////////////////////////////////////////////////////
 
-#include "dl_sen2sr.h"
-#include "dl_sen2sr_py.h"
+#include "sen2sr.h"
+#include "sen2sr_py.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -207,7 +207,7 @@ bool CDL_SEN2SR::On_Execute(void)
 		+ ", \"batch_size\": "+ std::to_string(Parameters("BATCH_SIZE")->asInt())
 		+ "}";
 
-	if( !Run_Model(DL_SEN2SR_Script, SEN2SR_PACKAGES, Bands, Params, -1, true) )
+	if( !Run_Model(SEN2SR_Script, SEN2SR_PACKAGES, Bands, Params, -1, true) )
 	{
 		return( false );
 	}

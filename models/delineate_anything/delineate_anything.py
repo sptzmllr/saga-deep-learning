@@ -1,35 +1,29 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 J. Spitzmueller
-
-//////////////////////////////////////////////////////////
-//                                                      //
-//  dl_delineate_anything_py.h                          //
-//                                                      //
-//  Model part of the Delineate Anything tool. Appended //
-//  to DL_Protocol_Script (dl_protocol_py.h).           //
-//                                                      //
-//  Preprocessing follows the reference pipeline        //
-//  (github.com/Lavreniuk/Delineate-Anything):          //
-//  - per band 1st..99th percentile of valid, positive  //
-//    values (DataAnalyser), linear to uint8, clipped   //
-//  - 8 bit input is used as is                         //
-//  - tiles of 512 px at 50 % overlap, bicubic          //
-//    upscaling x2 for 4 m and finer (DataLoaderCached) //
-//  - band order as given (RGB), HWC uint8 into         //
-//    ultralytics, conf 0.15, retina_masks              //
-//                                                      //
-//  Not done here: mask smoothing, seam merging of      //
-//  fields larger than half a tile, giant filter, LULC  //
-//  masks, simplification. Each field is taken from the //
-//  one tile whose core (inner half) holds its centroid.//
-//                                                      //
-//////////////////////////////////////////////////////////
-
-#ifndef HEADER_INCLUDED__dl_delineate_anything_py_H
-#define HEADER_INCLUDED__dl_delineate_anything_py_H
-
-static const char *DL_DelAny_Script = R"PY(
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 J. Spitzmueller
+
+#//////////////////////////////////////////////////////////
+#//                                                      //
+#//  dl_delineate_anything_py.h                          //
+#//                                                      //
+#//  Model part of the Delineate Anything tool. Appended //
+#//  to DL_Protocol_Script (dl_protocol_py.h).           //
+#//                                                      //
+#//  Preprocessing follows the reference pipeline        //
+#//  (github.com/Lavreniuk/Delineate-Anything):          //
+#//  - per band 1st..99th percentile of valid, positive  //
+#//    values (DataAnalyser), linear to uint8, clipped   //
+#//  - 8 bit input is used as is                         //
+#//  - tiles of 512 px at 50 % overlap, bicubic          //
+#//    upscaling x2 for 4 m and finer (DataLoaderCached) //
+#//  - band order as given (RGB), HWC uint8 into         //
+#//    ultralytics, conf 0.15, retina_masks              //
+#//                                                      //
+#//  Not done here: mask smoothing, seam merging of      //
+#//  fields larger than half a tile, giant filter, LULC  //
+#//  masks, simplification. Each field is taken from the //
+#//  one tile whose core (inner half) holds its centroid.//
+#//                                                      //
+#//////////////////////////////////////////////////////////
 
 _DELANY_MODELS = {   # Hugging Face repository, file
     "v2": ("MykolaL/DelineateAnything", "DelineateAnythingv2.pt"),
@@ -215,6 +209,3 @@ def predict(data, params):
 
 
 run(predict)
-)PY";
-
-#endif // #ifndef HEADER_INCLUDED__dl_delineate_anything_py_H

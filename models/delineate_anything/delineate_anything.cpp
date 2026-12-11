@@ -7,8 +7,8 @@
 //                                                      //
 //////////////////////////////////////////////////////////
 
-#include "dl_delineate_anything.h"
-#include "dl_delineate_anything_py.h"
+#include "delineate_anything.h"
+#include "delineate_anything_py.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -214,7 +214,7 @@ bool CDL_Delineate_Anything::On_Execute(void)
 		+ ", \"batch_size\": "      + std::to_string(Parameters("BATCH_SIZE")->asInt())
 		+ "}";
 
-	if( !Run_Model(DL_DelAny_Script, DELANY_PACKAGES, Bands, Params, 2) )
+	if( !Run_Model(DelAny_Script, DELANY_PACKAGES, Bands, Params, 2) )
 	{
 		return( false );
 	}

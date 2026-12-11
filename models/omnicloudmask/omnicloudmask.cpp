@@ -7,8 +7,8 @@
 //                                                      //
 //////////////////////////////////////////////////////////
 
-#include "dl_omnicloudmask.h"
-#include "dl_omnicloudmask_py.h"
+#include "omnicloudmask.h"
+#include "omnicloudmask_py.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -164,7 +164,7 @@ bool CDL_OmniCloudMask::On_Execute(void)
 		Parameters("NIR"  )->asGrid()
 	};
 
-	if( !Run_Model(DL_OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params_JSON.to_StdString(), bConfidence ? 5 : 1) )
+	if( !Run_Model(OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params_JSON.to_StdString(), bConfidence ? 5 : 1) )
 	{
 		return( false );
 	}

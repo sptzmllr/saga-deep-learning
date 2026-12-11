@@ -38,11 +38,11 @@ CSG_String Get_Info(int i)
 
 //---------------------------------------------------------
 #include "dl_model_run.h"
-#include "dl_omnicloudmask.h"
-#include "dl_delineate_anything.h"
-#include "dl_flair.h"
-#include "dl_sen2sr.h"
-#include "dl_tofmapper.h"
+#include "omnicloudmask/omnicloudmask.h"
+#include "delineate_anything/delineate_anything.h"
+#include "flair_lc/flair_lc.h"
+#include "sen2sr/sen2sr.h"
+#include "tofmapper/tofmapper.h"
 
 
 

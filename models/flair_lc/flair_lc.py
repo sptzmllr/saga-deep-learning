@@ -1,30 +1,26 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 J. Spitzmueller
+#// SPDX-License-Identifier: GPL-3.0-or-later
+#// Copyright (C) 2026 J. Spitzmueller
+#
+#//////////////////////////////////////////////////////////
+#//                                                      //
+#//  dl_flair_py.h                                       //
+#//                                                      //
+#//  Model part of the FLAIR land cover tool. Appended   //
+#//  to DL_Protocol_Script (dl_protocol_py.h).           //
+#//                                                      //
+#//  Follows IGN's zone_detect (github.com/IGNF/FLAIR-1)://
+#//  - smp U-Net, ResNet-34 encoder, 19 output classes   //
+#//  - weights: strip 'model.seg_model.', strict load    //
+#//  - per channel (x - mean) / std on 8 bit values      //
+#//  - tiles of 512, prediction cropped by a margin      //
+#//  - classes 15, 16, 17, 19 are deactivated            //
+#//                                                      //
+#//  _tiled_predict() is model independent: any model    //
+#//  that maps (N, C, T, T) to class scores (N, K, T, T) //
+#//  can use it. Candidate for the shared protocol part. //
+#//                                                      //
+#//////////////////////////////////////////////////////////
 
-//////////////////////////////////////////////////////////
-//                                                      //
-//  dl_flair_py.h                                       //
-//                                                      //
-//  Model part of the FLAIR land cover tool. Appended   //
-//  to DL_Protocol_Script (dl_protocol_py.h).           //
-//                                                      //
-//  Follows IGN's zone_detect (github.com/IGNF/FLAIR-1)://
-//  - smp U-Net, ResNet-34 encoder, 19 output classes   //
-//  - weights: strip 'model.seg_model.', strict load    //
-//  - per channel (x - mean) / std on 8 bit values      //
-//  - tiles of 512, prediction cropped by a margin      //
-//  - classes 15, 16, 17, 19 are deactivated            //
-//                                                      //
-//  _tiled_predict() is model independent: any model    //
-//  that maps (N, C, T, T) to class scores (N, K, T, T) //
-//  can use it. Candidate for the shared protocol part. //
-//                                                      //
-//////////////////////////////////////////////////////////
-
-#ifndef HEADER_INCLUDED__dl_flair_py_H
-#define HEADER_INCLUDED__dl_flair_py_H
-
-static const char *DL_FLAIR_Script = R"PY(
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 _FLAIR_MODELS = {   # Hugging Face repository, weights file
@@ -175,6 +171,3 @@ def predict(data, params):
 
 
 run(predict)
-)PY";
-
-#endif // #ifndef HEADER_INCLUDED__dl_flair_py_H

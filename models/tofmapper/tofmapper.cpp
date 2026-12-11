@@ -7,8 +7,8 @@
 //                                                      //
 //////////////////////////////////////////////////////////
 
-#include "dl_tofmapper.h"
-#include "dl_tofmapper_py.h"
+#include "tofmapper.h"
+#include "tofmapper_py.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -188,7 +188,7 @@ bool CDL_TOFMapper::On_Execute(void)
 		+ ", \"half\": "      + (Parameters("HALF")->asBool() ? "true" : "false")
 		+ "}";
 
-	if( !Run_Model(DL_TOFMapper_Script, TOF_PACKAGES, Bands, Params, 2) )
+	if( !Run_Model(TOFMapper_Script, TOF_PACKAGES, Bands, Params, 2) )
 	{
 		return( false );
 	}
