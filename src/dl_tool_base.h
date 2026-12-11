@@ -78,6 +78,12 @@ protected:
 
 	void                    Free_Result             (void);
 
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, const CSG_String &Value);  // leer -> null
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, const char* Value);  // leer -> null
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, bool   Value);
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, int    Value);
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, double Value);
+
 	static std::string      to_utf8                 (const CSG_String  &s);
 	static CSG_String       from_utf8               (const std::string &s);
 	static std::string      to_JSON                 (const CSG_String  &s);   // quoted and escaped JSON string

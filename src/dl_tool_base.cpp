@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <charconv>
 
 
 ///////////////////////////////////////////////////////////
@@ -79,16 +80,18 @@ void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
 
 	if( bDevice )
 	{
-		Parameters.Add_Choice("PYTHON",
+		CSG_Parameter_Choice *pDevice =  Parameters.Add_Choice("PYTHON",
 			"DEVICE"    , _TL("Device"),
-			_TL("'automatic' prefers CUDA, then Apple MPS, then CPU."),
-			CSG_String::Format("%s|%s|%s|%s",
-				_TL("automatic"),
-				_TL("CPU"),
-				_TL("CUDA (NVIDIA)"),
-				_TL("MPS (Apple)")
-			), 0
-		);
+			_TL("'automatic' prefers CUDA, then Apple MPS, then CPU."), 
+			"", 0
+		)->asChoice();
+			
+		pDevice->Add_Item(_TL("automatic"	 ),   "null"  );
+		pDevice->Add_Item(_TL("CPU"			 ),	"\"cpu\"" );
+		pDevice->Add_Item(_TL("CUDA (NVIDIA)"),	"\"cuda\"");
+		pDevice->Add_Item(_TL("MPS (Apple)"	 ), "\"mps\"" );
+				
+				
 	}
 
 	Parameters.Add_Choice("PYTHON",
@@ -111,11 +114,7 @@ void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
 //---------------------------------------------------------
 std::string CDL_Tool_Base::Get_Device_JSON(void)
 {
-	const char *Devices[] = { "null", "\"cpu\"", "\"cuda\"", "\"mps\"" };
-
-	int i = Parameters("DEVICE") ? Parameters("DEVICE")->asInt() : 0;
-
-	return( Devices[i >= 0 && i < 4 ? i : 0] );
+	return( Parameters("DEVICE") ? Parameters("DEVICE")->asChoice()->Get_Data().to_StdString() : "null" );
 }
 
 
@@ -325,3 +324,55 @@ void CDL_Tool_Base::Free_Result(void)
 
 	m_Scale = 1;
 }
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, const CSG_String &Value)
+{
+	CSG_MetaData *pChild = P.Add_Child(Key, Value);
+	pChild->Set_Property("type", Value.is_Empty() ? "null" : "string");
+	return( pChild );
+}
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, const char *Value)
+{
+	return( Add_JSON(P, Key, CSG_String(Value ? Value : "")) );  // nullptr -> null
+}
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, bool Value)
+{
+	CSG_MetaData *pChild = P.Add_Child(Key, Value ? CSG_String("true") : CSG_String("false"));
+	pChild->Set_Property("type", "boolean");
+	return( pChild );
+}
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, int Value)
+{
+	CSG_MetaData *pChild = P.Add_Child(Key, CSG_String::Format("%d", Value));
+	pChild->Set_Property("type", "number");
+	return( pChild );
+}
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, double Value)
+{
+	CSG_String s = "null";
+    if( std::isfinite(Value) )
+	{
+		char buf[32];
+		auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), Value);
+		if( ec != std::errc{})
+		{
+			s = "null";
+		}
+
+		s = std::string(buf, ptr).c_str();
+	}
+
+	CSG_MetaData *pChild = P.Add_Child(Key, s);
+	pChild->Set_Property("type", "number");
+	return( pChild );
+}
+

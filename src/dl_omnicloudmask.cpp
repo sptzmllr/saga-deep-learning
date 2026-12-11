@@ -73,20 +73,20 @@ CDL_OmniCloudMask::CDL_OmniCloudMask(void)
 		_TL(""),
 		PARAMETER_OUTPUT_OPTIONAL
 	);
-
+	
 	//-----------------------------------------------------
 	Parameters.Add_Node("", "MODEL", _TL("Model"), _TL(""));
 
 	Parameters.Add_Choice("MODEL",
 		"VERSION"       , _TL("Model Version"),
 		_TL("Versions before 4.0 need the 'legacy' extra, which is installed automatically with uv."),
-		CSG_String::Format("%s|4.0|3.0|2.0|1.0", _TL("latest")), 0
+		CSG_String::Format("{}%s|{4.0}4.0|{3.0}3.0|{2.0}2.0|{1.0}1.0", _TL("latest")), 0
 	);
 
 	Parameters.Add_Choice("MODEL",
 		"DTYPE"         , _TL("Precision"),
 		_TL("bfloat16 is faster and needs less memory on recent GPUs."),
-		"float32|float16|bfloat16", 0
+		"{fp32}float32|{fp16}float16|{bf16}bfloat16", 0
 	);
 
 	Parameters.Add_Int("MODEL", "PATCH_SIZE"   , _TL("Patch Size"   ), _TL("Cells, edge length of the patches the grid is processed in."), 1000, 32, true);
@@ -121,8 +121,6 @@ int CDL_OmniCloudMask::On_Parameters_Enable(CSG_Parameters *pParameters, CSG_Par
 //---------------------------------------------------------
 bool CDL_OmniCloudMask::On_Execute(void)
 {
-	bool bConfidence = Parameters("CONFIDENCE")->asBool();
-
 	double Cellsize = Get_Cellsize();
 
 	if( Cellsize < 5. || Cellsize > 50. )   // assumes metres, just a hint
@@ -133,20 +131,21 @@ bool CDL_OmniCloudMask::On_Execute(void)
 	}
 
 	//-----------------------------------------------------
-	int Version = Parameters("VERSION")->asInt();   // 0 = latest, 1 = 4.0, 2 = 3.0, 3 = 2.0, 4 = 1.0
+	bool bConfidence = Parameters("CONFIDENCE"	 )->asBool();
+	CSG_MetaData Params; CSG_String Params_JSON;
 
-	const char *DTypes[] = { "fp32", "fp16", "bf16" };
-	const char *Models[] = { "null", "4.0", "3.0", "2.0", "1.0" };
-
-	std::string Params = std::string("{")
-		+  "\"device\": "         + Get_Device_JSON()
-		+ ", \"dtype\": \""       + DTypes[Parameters("DTYPE")->asInt()] + "\""
-		+ ", \"model_version\": " + Models[Version]
-		+ ", \"patch_size\": "    + std::to_string(Parameters("PATCH_SIZE"   )->asInt())
-		+ ", \"patch_overlap\": " + std::to_string(Parameters("PATCH_OVERLAP")->asInt())
-		+ ", \"batch_size\": "    + std::to_string(Parameters("BATCH_SIZE"   )->asInt())
-		+ ", \"confidence\": "    + (bConfidence ? "true" : "false")
-		+ "}";
+	Add_JSON( Params, "device"		 , Get_Device_JSON().c_str() 						   );
+	Add_JSON( Params, "dtype"		 , Parameters("DTYPE"		 )->asChoice()->Get_Data() );
+	Add_JSON( Params, "model_version", Parameters("VERSION"		 )->asChoice()->Get_Data() );
+	Add_JSON( Params, "patch_size"	 , Parameters("PATCH_SIZE"	 )->asInt()				   );
+	Add_JSON( Params, "patch_overlap", Parameters("PATCH_OVERLAP")->asInt()				   );
+	Add_JSON( Params, "batch_size"	 , Parameters("BATCH_SIZE"	 )->asInt()				   );
+	Add_JSON( Params, "confidence"	 , bConfidence 										   );
+	
+	if( !Params.to_JSON(Params_JSON) )
+	{
+		return( false );
+	}
 
 	std::vector<CSG_Grid *> Bands =
 	{
@@ -155,7 +154,7 @@ bool CDL_OmniCloudMask::On_Execute(void)
 		Parameters("NIR"  )->asGrid()
 	};
 
-	if( !Run_Model(DL_OCM_Script, { Version >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params, bConfidence ? 5 : 1) )
+	if( !Run_Model(DL_OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params_JSON.to_StdString(), bConfidence ? 5 : 1) )
 	{
 		return( false );
 	}
