@@ -11,6 +11,9 @@ project(deep_learning
 	LANGUAGES    C CXX
 )
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 set(TOP_PROJECT ${PROJECT_NAME})
 
 include(GNUInstallDirs)	# definiert CMAKE_INSTALL_LIBDIR
