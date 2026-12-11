@@ -303,7 +303,9 @@ void CDL_Tool_Base::Free_Result(void)
 //---------------------------------------------------------
 CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, const CSG_String &Value)
 {
-	CSG_MetaData *pChild = P.Add_Child(Key, Value);
+	// null needs content as well, to_JSON() skips leaves without content
+	// (from_JSON() also stores null as content "null" with type "null")
+	CSG_MetaData *pChild = P.Add_Child(Key, Value.is_Empty() ? CSG_String("null") : Value);
 	pChild->Set_Property("type", Value.is_Empty() ? "null" : "string");
 	return( pChild );
 }
