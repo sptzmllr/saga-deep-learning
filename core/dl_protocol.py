@@ -1,37 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 J. Spitzmueller
 
-#//////////////////////////////////////////////////////////
-#//                                                      //
-#//  dl_protocol.py                                      //
-#//                                                      //
-#//  Python side of the saga-deep-learning protocol,     //
-#//  shared by all                                       //
-#//  tools with an embedded model script. The tool's     //
-#//  script is appended to this one and has to define    //
-#//                                                      //
-#//    def predict(data, params):                        //
-#//        # data  : float32 (bands, rows, cols),        //
-#//        #         row 0 = north, NaN = NoData         //
-#//        # params: dict from the tool, plus 'cellsize' //
-#//        return array, names, nodata                   //
-#//                                                      //
-#//  and end with 'run(predict)'. 'array' is (bands,     //
-#//  rows, cols) or (rows, cols), rows and cols may be   //
-#//  the input's times the same integer (super-res.),    //
-#//  of uint8, int16, uint16,                            //
-#//  int32, float32 or float64, 'names' a list of band   //
-#//  names, 'nodata' a number, float("nan") or None.     //
-#//  log(text) and progress(percent) may be used.        //
-#//                                                      //
-#//  Frames: [1 byte type][uint64 little endian][payload]//
-#//  in : H (request JSON), D (float32 data)             //
-#//  out: L (log), P (progress), E (error),              //
-#//       H (result header), D (result data)             //
-#//                                                      //
-#//  MSVC limits a single string literal to ~16 KB.      //
-#//                                                      //
-#//////////////////////////////////////////////////////////
+# Python side of the saga-deep-learning protocol,
+# shared by all
+# tools with an embedded model script. The tool's
+# script is appended to this one and has to define
+#
+#   def predict(data, params):
+#       # data  : float32 (bands, rows, cols),
+#       #         row 0 = north, NaN = NoData
+#       # params: dict from the tool, plus 'cellsize'
+#       return array, names, nodata
+#
+# and end with 'run(predict)'. 'array' is (bands,
+# rows, cols) or (rows, cols), rows and cols may be
+# the input's times the same integer (super-res.),
+# of uint8, int16, uint16,
+# int32, float32 or float64, 'names' a list of band
+# names, 'nodata' a number, float("nan") or None.
+# log(text) and progress(percent) may be used.
+#
+# Frames: [1 byte type][uint64 little endian][payload]
+# in : H (request JSON), D (float32 data)
+# out: L (log), P (progress), E (error),
+#      H (result header), D (result data)
+#
 
 import json, math, os, struct, sys, threading, time, traceback
 
@@ -50,7 +43,6 @@ _LOCK = threading.Lock()
 _PROGRESS = [0.0]
 _DTYPES = ("uint8", "int16", "uint16", "int32", "float32", "float64")
 
-
 def send(kind, payload=b""):
     if isinstance(payload, str):
         payload = payload.encode("utf-8")
@@ -59,15 +51,12 @@ def send(kind, payload=b""):
         _OUT.write(payload)
         _OUT.flush()
 
-
 def log(text):
     send("L", str(text))
-
 
 def progress(percent):
     _PROGRESS[0] = float(percent)
     send("P", "%.1f" % _PROGRESS[0])
-
 
 def _cache_dir(*parts):
     # where tools keep downloaded models or code: $SAGA_DEEP_LEARNING_CACHE, else the user's cache
@@ -79,7 +68,6 @@ def _cache_dir(*parts):
         base = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "saga-deep-learning")
     return os.path.join(base, *parts)
 
-
 def _heartbeat():
     # SAGA can only cancel when a frame arrives, so keep sending
     # the current progress while the model is busy
@@ -89,7 +77,6 @@ def _heartbeat():
             send("P", "%.1f" % _PROGRESS[0])
         except Exception:
             return
-
 
 def _read_exact(n):
     buf = bytearray(n)
@@ -102,11 +89,9 @@ def _read_exact(n):
         got += k
     return buf
 
-
 def _read_frame():
     head = _read_exact(9)
     return chr(head[0]), _read_exact(struct.unpack("<Q", bytes(head[1:]))[0])
-
 
 def run(predict):
     try:

@@ -1,31 +1,19 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 J. Spitzmueller
-
-//////////////////////////////////////////////////////////
-//                                                      //
-//  dl_sen2sr_py.h                                      //
-//                                                      //
-//  Model part of the SEN2SR super-resolution tool.     //
-//  Appended to DL_Protocol_Script (dl_protocol_py.h).  //
-//                                                      //
-//  Follows the sen2sr examples (pypi.org/project/      //
-//  sen2sr): models via mlstac from Hugging Face,       //
-//  reflectance = value / 10000, nan -> 0, tiles of     //
-//  128 cells with overlap (predict_large uses 32).     //
-//  Own tiling instead of predict_large() for progress  //
-//  and to keep the output on the CPU.                  //
-//                                                      //
-//  The scale factor is read from the model's output,   //
-//  so x4 and x1 (20 m bands to 10 m on the 10 m grid)  //
-//  models go through the same code.                    //
-//                                                      //
-//////////////////////////////////////////////////////////
-
-#ifndef HEADER_INCLUDED__dl_sen2sr_py_H
-#define HEADER_INCLUDED__dl_sen2sr_py_H
-
-static const char *DL_SEN2SR_Script = R"PY(
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 J. Spitzmueller
+
+# Model part of the SEN2SR super-resolution tool.
+# Appended to DL_Protocol_Script (dl_protocol.py).
+#
+# Follows the sen2sr examples (pypi.org/project/
+# sen2sr): models via mlstac from Hugging Face,
+# reflectance = value / 10000, nan -> 0, tiles of
+# 128 cells with overlap (predict_large uses 32).
+# Own tiling instead of predict_large() for progress
+# and to keep the output on the CPU.
+#
+# The scale factor is read from the model's output,
+# so x4 and x1 (20 m bands to 10 m on the 10 m grid)
+# models go through the same code.
 
 _S2_ALL = ["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"]
 
@@ -42,7 +30,6 @@ _SEN2SR_NAMES = {   # output band names by output band count
     4 : ["B04", "B03", "B02", "B08"],
     6 : ["B05", "B06", "B07", "B8A", "B11", "B12"],
 }
-
 
 def _tiled_sr(data, valid, run_batch, tile=128, margin=16, batch=16, p0=10.0, p1=95.0):
     # data: float32 (C, H, W), run_batch(float32 (N, C, tile, tile)) -> (N, K, tile*f, tile*f)
@@ -93,7 +80,6 @@ def _tiled_sr(data, valid, run_batch, tile=128, margin=16, batch=16, p0=10.0, p1
         invalid = ~valid
     out[:, invalid] = np.nan
     return out
-
 
 def predict(data, params):
     import numpy as np
@@ -148,8 +134,4 @@ def predict(data, params):
     names = _SEN2SR_NAMES.get(out.shape[0], ["Band %d" % (i + 1) for i in range(out.shape[0])])
     return out, names, float("nan")
 
-
 run(predict)
-)PY";
-
-#endif // #ifndef HEADER_INCLUDED__dl_sen2sr_py_H
