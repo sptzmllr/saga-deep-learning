@@ -109,6 +109,5 @@ install(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_LIBDIR}/saga)
 
 #________________________________________
 add_subdirectory(core)
-add_subdirectory(src)
 add_subdirectory(models)
 
