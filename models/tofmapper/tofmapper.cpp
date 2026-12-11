@@ -169,24 +169,25 @@ bool CDL_TOFMapper::On_Execute(void)
 	};
 
 	//-----------------------------------------------------
-	std::string Min = "null", Max = "null";
+	CSG_MetaData Params;
+
+	Add_JSON( Params, "device"    , Get_Device()                         );
+	Add_JSON( Params, "weights"   , Weights                              );
+	Add_JSON( Params, "trusted"   , Parameters("TRUSTED"   )->asBool()  );
+	Add_JSON( Params, "margin"    , Parameters("MARGIN"    )->asInt()   );
+	Add_JSON( Params, "batch_size", Parameters("BATCH_SIZE")->asInt()   );
+	Add_JSON( Params, "half"      , Parameters("HALF"      )->asBool()  );
 
 	if( Parameters("SCALING")->asInt() == 1 )
 	{
-		Min = to_JSON(Parameters("RANGE")->asRange()->Get_Min());
-		Max = to_JSON(Parameters("RANGE")->asRange()->Get_Max());
+		Add_JSON( Params, "min", Parameters("RANGE")->asRange()->Get_Min() );
+		Add_JSON( Params, "max", Parameters("RANGE")->asRange()->Get_Max() );
 	}
-
-	std::string Params = std::string("{")
-		+  "\"device\": "     + Get_Device_JSON()
-		+ ", \"weights\": "   + to_JSON(Weights)
-		+ ", \"trusted\": "   + (Parameters("TRUSTED")->asBool() ? "true" : "false")
-		+ ", \"min\": "       + Min
-		+ ", \"max\": "       + Max
-		+ ", \"margin\": "    + std::to_string(Parameters("MARGIN"    )->asInt())
-		+ ", \"batch_size\": "+ std::to_string(Parameters("BATCH_SIZE")->asInt())
-		+ ", \"half\": "      + (Parameters("HALF")->asBool() ? "true" : "false")
-		+ "}";
+	else
+	{
+		Add_JSON( Params, "min", "" );   // -> null
+		Add_JSON( Params, "max", "" );
+	}
 
 	if( !Run_Model(TOFMapper_Script, TOF_PACKAGES, Bands, Params, 2) )
 	{

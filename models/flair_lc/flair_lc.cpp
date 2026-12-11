@@ -217,9 +217,9 @@ bool CDL_FLAIR::On_Execute(void)
 
 	//-----------------------------------------------------
 	
-	CSG_MetaData Params; CSG_String Params_JSON;
+	CSG_MetaData Params;
 
-	Add_JSON( Params, "device"		 , Get_Device_JSON().c_str() 						   );
+	Add_JSON( Params, "device"		 , Get_Device()										   );
 	Add_JSON( Params, "model"		 , Parameters("VERSION"		 )->asChoice()->Get_Data() );
 	Add_JSON( Params, "margin"	 	 , Parameters("MARGIN"	     )->asInt()				   );
 	Add_JSON( Params, "batch_size"	 , Parameters("BATCH_SIZE"	 )->asInt()				   );
@@ -236,12 +236,7 @@ bool CDL_FLAIR::On_Execute(void)
 		Add_JSON( Params, "max", Parameters("RANGE")->asRange()->Get_Max() );
 	}
 	
-	if( !Params.to_JSON(Params_JSON) )
-	{
-		return( false );
-	}
-
-	if( !Run_Model(FLAIR_Script, FLAIR_PACKAGES, Bands, Params_JSON.to_StdString(), 2) )
+	if( !Run_Model(FLAIR_Script, FLAIR_PACKAGES, Bands, Params, 2) )
 	{
 		return( false );
 	}

@@ -142,9 +142,9 @@ bool CDL_OmniCloudMask::On_Execute(void)
 
 	//-----------------------------------------------------
 	bool bConfidence = Parameters("CONFIDENCE"	 )->asBool();
-	CSG_MetaData Params; CSG_String Params_JSON;
+	CSG_MetaData Params;
 
-	Add_JSON( Params, "device"		 , Get_Device_JSON().c_str() 						   );
+	Add_JSON( Params, "device"		 , Get_Device()										   );
 	Add_JSON( Params, "dtype"		 , Parameters("DTYPE"		 )->asChoice()->Get_Data() );
 	Add_JSON( Params, "model_version", Parameters("VERSION"		 )->asChoice()->Get_Data() );
 	Add_JSON( Params, "patch_size"	 , Parameters("PATCH_SIZE"	 )->asInt()				   );
@@ -152,11 +152,6 @@ bool CDL_OmniCloudMask::On_Execute(void)
 	Add_JSON( Params, "batch_size"	 , Parameters("BATCH_SIZE"	 )->asInt()				   );
 	Add_JSON( Params, "confidence"	 , bConfidence 										   );
 	
-	if( !Params.to_JSON(Params_JSON) )
-	{
-		return( false );
-	}
-
 	std::vector<CSG_Grid *> Bands =
 	{
 		Parameters("RED"  )->asGrid(),
@@ -164,7 +159,7 @@ bool CDL_OmniCloudMask::On_Execute(void)
 		Parameters("NIR"  )->asGrid()
 	};
 
-	if( !Run_Model(OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params_JSON.to_StdString(), bConfidence ? 5 : 1) )
+	if( !Run_Model(OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params, bConfidence ? 5 : 1) )
 	{
 		return( false );
 	}
