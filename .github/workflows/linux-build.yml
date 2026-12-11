@@ -1,8 +1,9 @@
 # .github/workflows/linux-build.yml
 #
-# Checks that the tool library builds against the SAGA development
-# packages of Linux distributions. Linux users compile themselves, so
-# nothing is uploaded, the SAGA version is printed in the summary.
+# Builds the tool library against the SAGA development packages of Linux
+# distributions. The .so links against that distribution's libsaga_api, so
+# each archive only fits the distribution (and SAGA package version) named
+# in its file name. Archives are kept as artifacts and attached to releases.
 
 name: linux
 
@@ -10,6 +11,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 jobs:
   build:
@@ -26,7 +29,8 @@ jobs:
             setup: |
               apt-get update
               apt-get install -y --no-install-recommends cmake g++ make libsaga-dev
-              dpkg-query -W -f='${Version}' libsaga-dev > saga-version
+              echo "SAGA_VERSION=$(dpkg-query -W -f='${Version}' libsaga-dev | cut -d+ -f1)" >> "$GITHUB_ENV"
+              echo "DISTRO=debian-sid" >> "$GITHUB_ENV"
 
           - name : Fedora + COPR megger/saga
             image: fedora:latest
@@ -34,7 +38,8 @@ jobs:
               dnf install -y dnf-plugins-core cmake gcc-c++ make
               dnf copr enable -y megger/saga
               dnf install -y saga-devel
-              rpm -q --qf '%{VERSION}-%{RELEASE}' saga-devel > saga-version
+              echo "SAGA_VERSION=$(rpm -q --qf '%{VERSION}' saga-devel)" >> "$GITHUB_ENV"
+              echo "DISTRO=fedora$(rpm -E %fedora)" >> "$GITHUB_ENV"
 
     steps:
       - uses: actions/checkout@v6
@@ -48,8 +53,43 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Summary
-        if: always()
+      #-----------------------------------------------------
+      # the library keeps its name (libdeep_learning.so), SAGA derives the
+      # library name from it, so distribution and version go into the archive name
+      - name: Package
         run: |
-          echo "### ${{ matrix.name }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "SAGA $(cat saga-version 2>/dev/null || echo '?'), $(ls build/*/*.so build/*.so 2>/dev/null | head -1 || echo 'no library built')" >> "$GITHUB_STEP_SUMMARY"
+          NAME="deep_learning-saga${SAGA_VERSION}-${DISTRO}-x86_64"
+          mkdir "$NAME"
+          cp "$(find build -name 'libdeep_learning.so' | head -1)" LICENSE README.md "$NAME/"
+          tar czf "$NAME.tar.gz" "$NAME"
+          echo "ARCHIVE=$NAME" >> "$GITHUB_ENV"
+          echo "### ${{ matrix.name }}"           >> "$GITHUB_STEP_SUMMARY"
+          echo "SAGA ${SAGA_VERSION}: \`$NAME.tar.gz\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.tar.gz
+          if-no-files-found: error
+
+  #-------------------------------------------------------
+  # gh is not available in the distribution containers
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach archives to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.tar.gz --clobber --repo "${{ github.repository }}"
+
+permissions:
+  contents: write             # needed to attach files to releases
