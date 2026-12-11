@@ -32,31 +32,6 @@ CSG_String CDL_Tool_Base::from_utf8(const std::string &s)
 }
 
 //---------------------------------------------------------
-std::string CDL_Tool_Base::to_JSON(const CSG_String &s)
-{
-	std::string In = to_utf8(s), Out = "\"";
-
-	for(size_t i=0; i<In.size(); i++)
-	{
-		unsigned char c = (unsigned char)In[i];
-
-		switch( c )
-		{
-		case '"' : Out += "\\\""; break;
-		case '\\': Out += "\\\\"; break;
-		case '\n': Out += "\\n" ; break;
-		case '\r': Out += "\\r" ; break;
-		case '\t': Out += "\\t" ; break;
-		default  :
-			if( c < 0x20 ) { char u[8]; snprintf(u, sizeof(u), "\\u%04x", c); Out += u; }
-			else           { Out += (char)c; }
-		}
-	}
-
-	return( Out + "\"" );
-}
-
-//---------------------------------------------------------
 std::string CDL_Tool_Base::to_JSON(double d)
 {
 	if( !std::isfinite(d) ) { return( "null" ); }
@@ -86,10 +61,10 @@ void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
 			"", 0
 		)->asChoice();
 			
-		pDevice->Add_Item(_TL("automatic"	 ),   "null"  );
-		pDevice->Add_Item(_TL("CPU"			 ),	"\"cpu\"" );
-		pDevice->Add_Item(_TL("CUDA (NVIDIA)"),	"\"cuda\"");
-		pDevice->Add_Item(_TL("MPS (Apple)"	 ), "\"mps\"" );
+		pDevice->Add_Item(_TL("automatic"	 ), ""    );	// -> null
+		pDevice->Add_Item(_TL("CPU"			 ), "cpu" );
+		pDevice->Add_Item(_TL("CUDA (NVIDIA)"), "cuda");
+		pDevice->Add_Item(_TL("MPS (Apple)"	 ), "mps" );
 				
 				
 	}
@@ -112,9 +87,9 @@ void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
 }
 
 //---------------------------------------------------------
-std::string CDL_Tool_Base::Get_Device_JSON(void)
+CSG_String CDL_Tool_Base::Get_Device(void)
 {
-	return( Parameters("DEVICE") ? Parameters("DEVICE")->asChoice()->Get_Data().to_StdString() : "null" );
+	return( Parameters("DEVICE") ? Parameters("DEVICE")->asChoice()->Get_Data() : CSG_String("") );
 }
 
 
@@ -328,7 +303,9 @@ void CDL_Tool_Base::Free_Result(void)
 //---------------------------------------------------------
 CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, const CSG_String &Value)
 {
-	CSG_MetaData *pChild = P.Add_Child(Key, Value);
+	// null needs content as well, to_JSON() skips leaves without content
+	// (from_JSON() also stores null as content "null" with type "null")
+	CSG_MetaData *pChild = P.Add_Child(Key, Value.is_Empty() ? CSG_String("null") : Value);
 	pChild->Set_Property("type", Value.is_Empty() ? "null" : "string");
 	return( pChild );
 }
@@ -363,17 +340,38 @@ CSG_MetaData * CDL_Tool_Base::Add_JSON(CSG_MetaData &P, const CSG_String &Key, d
 	{
 		char buf[32];
 		auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), Value);
-		if( ec != std::errc{})
+		if( ec == std::errc{} )
 		{
-			s = "null";
+			s = std::string(buf, ptr).c_str();
 		}
-
-		s = std::string(buf, ptr).c_str();
 	}
 
 	CSG_MetaData *pChild = P.Add_Child(Key, s);
 	pChild->Set_Property("type", "number");
 	return( pChild );
+}
+
+//---------------------------------------------------------
+CSG_MetaData * CDL_Tool_Base::Add_JSON_Array(CSG_MetaData &P, const CSG_String &Key)
+{
+	CSG_MetaData *pChild = P.Add_Child(Key);
+	pChild->Set_Property("type", "array");
+	return( pChild );
+}
+
+//---------------------------------------------------------
+bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string> &Packages,
+	const std::vector<CSG_Grid *> &Bands, const CSG_MetaData &Params, int nBands_Expected, bool bScaled, bool bTorch)
+{
+	CSG_String JSON;
+
+	if( !Params.to_JSON(JSON) )
+	{
+		Error_Set(_TL("failed to create the parameters JSON")); return( false );
+	}
+
+	// explicitly UTF-8, the script reads the request as UTF-8 (e.g. file paths with umlauts)
+	return( Run_Model(Script, Packages, Bands, to_utf8(JSON), nBands_Expected, bScaled, bTorch) );
 }
 
 //---------------------------------------------------------

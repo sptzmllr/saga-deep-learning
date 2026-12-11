@@ -91,7 +91,7 @@ CDL_Delineate_Anything::CDL_Delineate_Anything(void)
 	Parameters.Add_Choice("MODEL",
 		"VERSION"       , _TL("Model"),
 		_TL("v2 is clearly the most accurate, S is small and fast."),
-		CSG_String::Format("%s|%s|%s",
+		CSG_String::Format("{v2}%s|{v1}%s|{s}%s",
 			_TL("Delineate Anything v2 (125 MB)"),
 			_TL("Delineate Anything (125 MB)"),
 			_TL("Delineate Anything S (18 MB)")
@@ -116,7 +116,7 @@ CDL_Delineate_Anything::CDL_Delineate_Anything(void)
 	Parameters.Add_Choice("MODEL",
 		"SUPER_RES"     , _TL("Upscaling"),
 		_TL("Factor the grid is enlarged by before inference. 'automatic' is 2 for cell sizes of 4 m or less, otherwise 1."),
-		CSG_String::Format("%s|1|2|4", _TL("automatic")), 0
+		CSG_String::Format("{0}%s|{1}1|{2}2|{4}4", _TL("automatic")), 0
 	);
 
 	Parameters.Add_Double("MODEL",
@@ -183,36 +183,50 @@ bool CDL_Delineate_Anything::On_Execute(void)
 
 	//-----------------------------------------------------
 	// scaling: automatic = percentiles, but 8 bit input as is (as the reference pipeline)
-	std::string Min = "null", Max = "null";
+	CSG_MetaData Params;
+
+	Add_JSON( Params, "device"          , Get_Device()                                          );
+	Add_JSON( Params, "model"           , Parameters("VERSION"   )->asChoice()->Get_Data()     );
+	Add_JSON( Params, "super_resolution", Parameters("SUPER_RES" )->asChoice()->Get_Data().asInt() );
+	Add_JSON( Params, "confidence"      , Parameters("MIN_CONF"  )->asDouble()                 );
+	Add_JSON( Params, "min_area"        , Parameters("MIN_AREA"  )->asDouble()                 );
+	Add_JSON( Params, "batch_size"      , Parameters("BATCH_SIZE")->asInt()                    );
+
+	// per band min/max, null = percentiles
+	double Min = 0., Max = 0.; bool bRange = true;
 
 	if( Parameters("SCALING")->asInt() == 1 )
 	{
-		std::string a = to_JSON(Parameters("RANGE")->asRange()->Get_Min());
-		std::string b = to_JSON(Parameters("RANGE")->asRange()->Get_Max());
-
-		Min = "[" + a + ", " + a + ", " + a + "]";
-		Max = "[" + b + ", " + b + ", " + b + "]";
+		Min = Parameters("RANGE")->asRange()->Get_Min();
+		Max = Parameters("RANGE")->asRange()->Get_Max();
 	}
 	else if( Bands[0]->Get_Type() == SG_DATATYPE_Byte
 	     &&  Bands[1]->Get_Type() == SG_DATATYPE_Byte
 	     &&  Bands[2]->Get_Type() == SG_DATATYPE_Byte )
 	{
-		Min = "[0, 0, 0]"; Max = "[255, 255, 255]";
+		Min = 0.; Max = 255.;
+	}
+	else
+	{
+		bRange = false;
 	}
 
-	const char *Models[] = { "\"v2\"", "\"v1\"", "\"s\"" };
-	const char *SR    [] = { "0", "1", "2", "4" };
+	if( bRange )
+	{
+		CSG_MetaData *pMin = Add_JSON_Array(Params, "min");
+		CSG_MetaData *pMax = Add_JSON_Array(Params, "max");
 
-	std::string Params = std::string("{")
-		+  "\"device\": "           + Get_Device_JSON()
-		+ ", \"model\": "           + Models[Parameters("VERSION")->asInt()]
-		+ ", \"min\": "             + Min
-		+ ", \"max\": "             + Max
-		+ ", \"super_resolution\": "+ SR[Parameters("SUPER_RES")->asInt()]
-		+ ", \"confidence\": "      + to_JSON(Parameters("MIN_CONF"  )->asDouble())
-		+ ", \"min_area\": "        + to_JSON(Parameters("MIN_AREA"  )->asDouble())
-		+ ", \"batch_size\": "      + std::to_string(Parameters("BATCH_SIZE")->asInt())
-		+ "}";
+		for(int i=0; i<3; i++)
+		{
+			Add_JSON(*pMin, "item", Min);
+			Add_JSON(*pMax, "item", Max);
+		}
+	}
+	else
+	{
+		Add_JSON( Params, "min", "" );
+		Add_JSON( Params, "max", "" );
+	}
 
 	if( !Run_Model(DelAny_Script, DELANY_PACKAGES, Bands, Params, 2) )
 	{

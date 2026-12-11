@@ -52,8 +52,8 @@ protected:
 	// adds node "PYTHON" with RUNNER, EXECUTABLE and (optional) DEVICE
 	void                    Add_Python_Parameters   (bool bDevice = true);
 
-	// "null", "\"cpu\"", "\"cuda\"" or "\"mps\"", to be used in the params JSON
-	std::string             Get_Device_JSON         (void);
+	// "cpu", "cuda", "mps" or empty for automatic (-> null with Add_JSON)
+	CSG_String              Get_Device              (void);
 
 	// grids -> float32 (band, row, col), row 0 = north, NaN = NoData. Runs the
 	// protocol script plus Script, results are then in m_Header and m_Result.
@@ -63,6 +63,11 @@ protected:
 	// Sets the error message itself.
 	bool                    Run_Model               (const char *Script, const std::vector<std::string> &Packages,
 	                                                 const std::vector<CSG_Grid *> &Bands, const std::string &Params_JSON,
+	                                                 int nBands_Expected = -1, bool bScaled = false, bool bTorch = true);
+
+	// same, with the params built with Add_JSON()
+	bool                    Run_Model               (const char *Script, const std::vector<std::string> &Packages,
+	                                                 const std::vector<CSG_Grid *> &Bands, const CSG_MetaData &Params,
 	                                                 int nBands_Expected = -1, bool bScaled = false, bool bTorch = true);
 
 	// grid system of the result: the tool's system, or a finer one with the
@@ -82,7 +87,11 @@ protected:
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, const char* Value);  // leer -> null
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, bool   Value);
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, int    Value);
-	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, double Value);
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, double Value);   // not finite -> null
+	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, const wchar_t *Value) = delete;   // would end up as bool
+
+	// array node, add the items with Add_JSON(*pArray, "item", ...)
+	static CSG_MetaData * Add_JSON_Array(CSG_MetaData &P, const CSG_String &Key);
 
 	void Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData = false );
 	CSG_String 				Get_Classes_Description(void);
@@ -90,7 +99,6 @@ protected:
 
 	static std::string      to_utf8                 (const CSG_String  &s);
 	static CSG_String       from_utf8               (const std::string &s);
-	static std::string      to_JSON                 (const CSG_String  &s);   // quoted and escaped JSON string
 	static std::string      to_JSON                 (double d);
 
 

@@ -95,7 +95,7 @@ CDL_SEN2SR::CDL_SEN2SR(void)
 	Parameters.Add_Choice("MODEL",
 		"VERSION"       , _TL("Model"),
 		_TL(""),
-		CSG_String::Format("%s|%s|%s",
+		CSG_String::Format("{rgbn}%s|{main}%s|{rswir}%s",
 			_TL("red, green, blue, NIR to 2.5 m"),
 			_TL("all bands to 2.5 m"),
 			_TL("20 m bands to 10 m")
@@ -197,15 +197,13 @@ bool CDL_SEN2SR::On_Execute(void)
 	}
 
 	//-----------------------------------------------------
-	const char *Models[] = { "\"rgbn\"", "\"main\"", "\"rswir\"" };
+	CSG_MetaData Params;
 
-	std::string Params = std::string("{")
-		+  "\"device\": "     + Get_Device_JSON()
-		+ ", \"model\": "     + Models[Version]
-		+ ", \"scale\": "     + to_JSON(Parameters("SCALE")->asDouble())
-		+ ", \"margin\": "    + std::to_string(Parameters("MARGIN"    )->asInt())
-		+ ", \"batch_size\": "+ std::to_string(Parameters("BATCH_SIZE")->asInt())
-		+ "}";
+	Add_JSON( Params, "device"    , Get_Device()                                      );
+	Add_JSON( Params, "model"     , Parameters("VERSION"   )->asChoice()->Get_Data() );
+	Add_JSON( Params, "scale"     , Parameters("SCALE"     )->asDouble()             );
+	Add_JSON( Params, "margin"    , Parameters("MARGIN"    )->asInt()                );
+	Add_JSON( Params, "batch_size", Parameters("BATCH_SIZE")->asInt()                );
 
 	if( !Run_Model(SEN2SR_Script, SEN2SR_PACKAGES, Bands, Params, -1, true) )
 	{
