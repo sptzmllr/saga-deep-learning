@@ -1,0 +1,55 @@
+# .github/workflows/linux-build.yml
+#
+# Checks that the tool library builds against the SAGA development
+# packages of Linux distributions. Linux users compile themselves, so
+# nothing is uploaded, the SAGA version is printed in the summary.
+
+name: linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name : Debian sid
+            image: debian:sid
+            setup: |
+              apt-get update
+              apt-get install -y --no-install-recommends cmake g++ make libsaga-dev
+              dpkg-query -W -f='${Version}' libsaga-dev > saga-version
+
+          - name : Fedora + COPR megger/saga
+            image: fedora:latest
+            setup: |
+              dnf install -y dnf-plugins-core cmake gcc-c++ make
+              dnf copr enable -y megger/saga
+              dnf install -y saga-devel
+              rpm -q --qf '%{VERSION}-%{RELEASE}' saga-devel > saga-version
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install SAGA development package
+        run: ${{ matrix.setup }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "### ${{ matrix.name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "SAGA $(cat saga-version 2>/dev/null || echo '?'), $(ls build/*/*.so build/*.so 2>/dev/null | head -1 || echo 'no library built')" >> "$GITHUB_STEP_SUMMARY"
