@@ -57,8 +57,12 @@ jobs:
       # the library keeps its name (libdeep_learning.so), SAGA derives the
       # library name from it, so distribution and version go into the archive name
       - name: Package
+        env:
+          # release: the tag (v1, v2, ...), otherwise dev-<commit>
+          VERSION: ${{ github.event_name == 'release' && github.ref_name || format('dev-{0}', github.sha) }}
         run: |
-          NAME="deep_learning-saga${SAGA_VERSION}-${DISTRO}-x86_64"
+          VERSION="$(echo "$VERSION" | cut -c1-11)"   # dev-<7 characters of the commit>
+          NAME="deep_learning-${VERSION}-saga${SAGA_VERSION}-${DISTRO}-x86_64"
           mkdir "$NAME"
           cp "$(find build -name 'libdeep_learning.so' | head -1)" LICENSE README.md "$NAME/"
           tar czf "$NAME.tar.gz" "$NAME"
