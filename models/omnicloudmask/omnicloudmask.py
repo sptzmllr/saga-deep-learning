@@ -1,14 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 J. Spitzmueller
 
-#//////////////////////////////////////////////////////////
-#//                                                      //
-#//  dl_omnicloudmask_py.h                               //
-#//                                                      //
-#//  Model part of the OmniCloudMask tool. Appended to   //
-#//  DL_Protocol_Script (dl_protocol_py.h).              //
-#//                                                      //
-#//////////////////////////////////////////////////////////
+# Model part of the OmniCloudMask tool. Appended to
+# DL_Protocol_Script (dl_protocol.py).
 
 def predict(data, params):
     import numpy as np
@@ -66,6 +60,5 @@ def predict(data, params):
     out = result.reshape(1, nrows, ncols).astype(np.uint8)
     out[:, nodata] = 255
     return out, ["Cloud Mask"], 255
-
 
 run(predict)

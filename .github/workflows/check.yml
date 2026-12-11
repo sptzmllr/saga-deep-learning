@@ -1,0 +1,39 @@
+# .github/workflows/check.yml
+#
+# Quick checks of the files that are embedded into the tool library:
+# the Python scripts must compile and resources.json must be strict JSON
+# (CMake's own JSON check at build time accepts e.g. trailing commas).
+
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  embedded-files:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"     # same as DL_PYTHON_VERSION
+
+      - name: Python syntax
+        run: |
+          python -m py_compile core/dl_protocol.py models/*/*.py
+
+      - name: Protocol and model script together
+        run: |
+          # the tools run dl_protocol.py + <model>.py as one script
+          for f in models/*/*.py; do
+            cat core/dl_protocol.py "$f" > /tmp/combined.py
+            python -m py_compile /tmp/combined.py || { echo "::error file=$f::does not compile together with core/dl_protocol.py"; exit 1; }
+          done
+
+      - name: resources.json
+        run: |
+          python -m json.tool resources.json > /dev/null

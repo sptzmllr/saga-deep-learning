@@ -1,43 +1,30 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 J. Spitzmueller
-
-//////////////////////////////////////////////////////////
-//                                                      //
-//  dl_tofmapper_py.h                                   //
-//                                                      //
-//  Model part of the TOFMapper tool (trees outside     //
-//  forest). Appended to DL_Protocol_Script.            //
-//                                                      //
-//  The FT-UNetFormer architecture is not part of this  //
-//  library: geoseg/models/FTUNetFormer.py (GPL-3.0) is //
-//  fetched from github.com/Moerizzy/TOFMapper on the   //
-//  first run, cached, and loaded with the deprecated   //
-//  timm.models.layers import replaced by timm.layers.  //
-//  $SAGA_DEEP_LEARNING_TOFMAPPER_SOURCE may point to  //
-//  a local copy                                        //
-//  (fork, offline use).                                //
-//                                                      //
-//  Inference written after TOFMapper's                 //
-//  inference_with_overlap.py: RGB uint8, albumentations//
-//  Normalize() defaults (ImageNet mean/std, /255),     //
-//  1024 px patches, keep ratio 0.7 (margin 154),       //
-//  reflect padding, softmax, argmax. Classes:          //
-//  0 background, 1 forest, 2 patch, 3 linear, 4 tree.  //
-//                                                      //
-//////////////////////////////////////////////////////////
-
-#ifndef HEADER_INCLUDED__dl_tofmapper_py_H
-#define HEADER_INCLUDED__dl_tofmapper_py_H
-
-static const char *DL_TOFMapper_Script = R"PY(
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 J. Spitzmueller
+
+# Model part of the TOFMapper tool (trees outside
+# forest). Appended to DL_Protocol_Script.
+#
+# The FT-UNetFormer architecture is not part of this
+# library: geoseg/models/FTUNetFormer.py (GPL-3.0) is
+# fetched from github.com/Moerizzy/TOFMapper on the
+# first run, cached, and loaded with the deprecated
+# timm.models.layers import replaced by timm.layers.
+# $SAGA_DEEP_LEARNING_TOFMAPPER_SOURCE may point to
+# a local copy
+# (fork, offline use).
+#
+# Inference written after TOFMapper's
+# inference_with_overlap.py: RGB uint8, albumentations
+# Normalize() defaults (ImageNet mean/std, /255),
+# 1024 px patches, keep ratio 0.7 (margin 154),
+# reflect padding, softmax, argmax. Classes:
+# 0 background, 1 forest, 2 patch, 3 linear, 4 tree.
 
 _TOF_URL     = "https://raw.githubusercontent.com/Moerizzy/TOFMapper/%s/geoseg/models/FTUNetFormer.py"
 _TOF_REF     = "main"   # TODO: pin to a commit once tested
 _TOF_CLASSES = ["Background", "Forest", "Patch", "Linear", "Tree"]
 _TOF_MEAN    = [0.485, 0.456, 0.406]   # albumentations Normalize() defaults
 _TOF_STD     = [0.229, 0.224, 0.225]
-
 
 def _tof_module(ref):
     import hashlib
@@ -69,7 +56,6 @@ def _tof_module(ref):
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader("tof_ftunetformer", loader=None))
     exec(compile(text, path, "exec"), module.__dict__)
     return module
-
 
 def _tof_checkpoint(path, torch, trusted):
     # Lightning checkpoints hold more than tensors (hyper parameters, callback
@@ -104,7 +90,6 @@ def _tof_checkpoint(path, torch, trusted):
     log("loading the trusted checkpoint without the safe loader")
     return torch.load(path, map_location="cpu", weights_only=False, pickle_module=module)
 
-
 def _tof_state(checkpoint, model):
     state = checkpoint.get("state_dict", checkpoint) if isinstance(checkpoint, dict) else checkpoint
     wanted = set(model.state_dict().keys())
@@ -122,7 +107,6 @@ def _tof_state(checkpoint, model):
             % (best, len(missing), missing[:3], len(unexpected), unexpected[:3]))
     log("checkpoint: %d tensors, prefix '%s'" % (len(state), best))
     return state
-
 
 def _tiled_reflect(data, valid, run_batch, nclasses, tile, margin, batch, p0=10.0, p1=95.0):
     # Like TOFMapper: the grid is reflect padded, tiles step by tile - 2 * margin
@@ -163,7 +147,6 @@ def _tiled_reflect(data, valid, run_batch, nclasses, tile, margin, batch, p0=10.
     classes[~valid] = np.nan
     score[~valid] = np.nan
     return classes, score
-
 
 def predict(data, params):
     import numpy as np
@@ -234,8 +217,4 @@ def predict(data, params):
 
     return np.stack([classes, score]), ["Trees Outside Forest", "Confidence"], float("nan")
 
-
 run(predict)
-)PY";
-
-#endif // #ifndef HEADER_INCLUDED__dl_tofmapper_py_H

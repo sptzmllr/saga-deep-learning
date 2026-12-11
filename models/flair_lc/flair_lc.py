@@ -1,27 +1,19 @@
-#// SPDX-License-Identifier: GPL-3.0-or-later
-#// Copyright (C) 2026 J. Spitzmueller
-#
-#//////////////////////////////////////////////////////////
-#//                                                      //
-#//  dl_flair_py.h                                       //
-#//                                                      //
-#//  Model part of the FLAIR land cover tool. Appended   //
-#//  to DL_Protocol_Script (dl_protocol_py.h).           //
-#//                                                      //
-#//  Follows IGN's zone_detect (github.com/IGNF/FLAIR-1)://
-#//  - smp U-Net, ResNet-34 encoder, 19 output classes   //
-#//  - weights: strip 'model.seg_model.', strict load    //
-#//  - per channel (x - mean) / std on 8 bit values      //
-#//  - tiles of 512, prediction cropped by a margin      //
-#//  - classes 15, 16, 17, 19 are deactivated            //
-#//                                                      //
-#//  _tiled_predict() is model independent: any model    //
-#//  that maps (N, C, T, T) to class scores (N, K, T, T) //
-#//  can use it. Candidate for the shared protocol part. //
-#//                                                      //
-#//////////////////////////////////////////////////////////
-
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 J. Spitzmueller
+
+# Model part of the FLAIR land cover tool. Appended
+# to DL_Protocol_Script (dl_protocol.py).
+#
+# Follows IGN's zone_detect (github.com/IGNF/FLAIR-1):
+# - smp U-Net, ResNet-34 encoder, 19 output classes
+# - weights: strip 'model.seg_model.', strict load
+# - per channel (x - mean) / std on 8 bit values
+# - tiles of 512, prediction cropped by a margin
+# - classes 15, 16, 17, 19 are deactivated
+#
+# _tiled_predict() is model independent: any model
+# that maps (N, C, T, T) to class scores (N, K, T, T)
+# can use it. Candidate for the shared protocol part.
 
 _FLAIR_MODELS = {   # Hugging Face repository, weights file
     "rgbi": ("IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", "FLAIR-INC_rgbi_15cl_resnet34-unet_weights.pth"),
@@ -31,7 +23,6 @@ _FLAIR_MODELS = {   # Hugging Face repository, weights file
 _FLAIR_MEANS = [105.08, 110.87, 101.82, 106.38]   # R, G, B, NIR (model cards)
 _FLAIR_STDS  = [ 52.17,  45.38,  44.00,  39.69]
 _FLAIR_OFF   = [14, 15, 16, 18]                   # 0-based: clear cut, mixed, ligneous, other
-
 
 def _load_smp_state(path, torch):
     # plain state dict or Lightning checkpoint, with or without a module prefix
@@ -44,7 +35,6 @@ def _load_smp_state(path, torch):
         raise RuntimeError("weights do not look like a segmentation_models_pytorch ResNet model")
     prefix = keys[0][:-len(anchor)]
     return {k[len(prefix):]: v for k, v in state.items() if k.startswith(prefix)}
-
 
 def _tiled_predict(data, valid, run_batch, nclasses, tile=512, margin=128, batch=4, p0=10.0, p1=95.0):
     # data: float32 (C, H, W), already normalized, invalid cells may hold anything
@@ -90,7 +80,6 @@ def _tiled_predict(data, valid, run_batch, nclasses, tile=512, margin=128, batch
     classes[~valid] = 0
     score[~valid] = np.nan
     return classes, score
-
 
 def predict(data, params):
     import numpy as np
@@ -168,6 +157,5 @@ def predict(data, params):
     out[0] = classes                                   # 1..19, 0 = NoData
     out[1] = score
     return out, ["FLAIR Land Cover", "Confidence"], float("nan")
-
 
 run(predict)
