@@ -12,6 +12,8 @@
 
 #include <cmath>
 
+#include "resources_json.h"
+
 
 ///////////////////////////////////////////////////////////
 //                                                       //
@@ -58,7 +60,7 @@ CDL_FLAIR::CDL_FLAIR(void)
 	Add_Reference("Garioud, A., Gonthier, N., Landrieu, L., De Wit, A., Valette, M., Poupee, M., Giordano, S., Wattrelos, B.", "2023",
 		"FLAIR: a Country-Scale Land Cover Semantic Segmentation Dataset From Multi-Source Optical Imagery",
 		"Advances in Neural Information Processing Systems (NeurIPS) 2023.",
-		SG_T("https://arxiv.org/abs/2310.13336"), SG_T("arXiv")
+		SG_T("https://doi.org/10.48550/arXiv.2310.13336"), SG_T("DOI: 10.48550/arXiv.2310.13336")
 	);
 
 	Add_Reference("https://github.com/IGNF/FLAIR-1"                              , SG_T("FLAIR-1 on GitHub"));
@@ -78,6 +80,13 @@ CDL_FLAIR::CDL_FLAIR(void)
 	Add_Classification_Class( 11, _TL("Agricultural land"		), SG_GET_RGB(255, 243,  13) );
 	Add_Classification_Class( 12, _TL("Plowed land"				), SG_GET_RGB(228, 223, 124) );
 	Add_Classification_Class( 13, _TL("Other"					), SG_GET_RGB(  0,   0,   0) );
+
+
+	CSG_MetaData Test;
+	Test.from_JSON(DL_Resources_JSON);
+
+	//Add_Dynamic_Description( Test["FLAIR_LC"]["RGB_15"].Get_Content("license") );
+
 	
 
 	

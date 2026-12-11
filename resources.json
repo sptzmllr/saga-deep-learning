@@ -1,0 +1,21 @@
+{
+	"FLAIR_LC": {
+		"RGB_15": {
+			"name": "FLAIR-INC_rgb_15cl_resnet34-unet",
+			"source": "huggingface",
+			"link": "https://huggingface.co/IGNF/FLAIR-INC_rgb_15cl_resnet34-unet",
+			"hf_repo": "IGNF/FLAIR-INC_rgb_15cl_resnet34-unet",
+			"hf_file": "FLAIR-INC_rgb_15cl_resnet34-unet_weights.pth",
+			"license": "etalab-2.0"
+		},
+		"RGBI_15": {
+			"name": "FLAIR-INC_rgbi_15cl_resnet34-unet",
+			"source": "huggingface",
+			"link": "https://huggingface.co/IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet",
+			"hf_repo": "IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet",
+			"hf_file": "FLAIR-INC_rgbi_15cl_resnet34-unet_weights.pth",
+			"license": "etalab-2.0"
+		}
+	}
+}
+
