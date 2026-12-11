@@ -56,23 +56,36 @@ jobs:
         run: cmake --build build --config Release
 
       #-----------------------------------------------------
-      - name: Upload DLL
+      # the DLL keeps its name (deep_learning.dll), SAGA derives the
+      # library name from it, so the versions go into the archive name
+      - name: Package
+        env:
+          # release: the tag (v1, v2, ...), otherwise dev-<commit>
+          VERSION: ${{ github.event_name == 'release' && github.ref_name || format('dev-{0}', github.sha) }}
+        run: |
+          $v    = if ($env:VERSION.StartsWith("dev-")) { $env:VERSION.Substring(0, 11) } else { $env:VERSION }
+          $name = "deep_learning-$v-saga${{ matrix.saga }}-win64"
+          $dll  = Get-ChildItem build -Recurse -Filter deep_learning.dll | Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          if (!$dll) { throw "deep_learning.dll not found" }
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item $dll.FullName, LICENSE, README.md $name
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          "ARCHIVE=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "### Windows`nSAGA ${{ matrix.saga }}: ``$name.zip``" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload archive
         uses: actions/upload-artifact@v7
         with:
-          name: imagery_deep_learning-saga${{ matrix.saga }}-win64
-          path: build/**/Release/*.dll
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.zip
           if-no-files-found: error
 
-      - name: Attach DLL to release
+      - name: Attach archive to release
         if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $dll = Get-ChildItem build -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
-          $name = "imagery_deep_learning-saga${{ matrix.saga }}-win64.dll"
-          Copy-Item $dll.FullName $name
-          gh release upload "${{ github.event.release.tag_name }}" $name --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" "$env:ARCHIVE.zip" --clobber
 
 permissions:
   contents: write             # needed to attach files to releases
