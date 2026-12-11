@@ -1,0 +1,78 @@
+# .github/workflows/windows.yml
+#
+# Builds the tool library against the official SAGA Windows binaries
+# (headers + saga_api.lib from saga-<version>_msw.zip) and attaches
+# the DLL to GitHub releases.
+
+name: windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:          # "Run workflow" button (once this file is on the default branch)
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    strategy:
+      fail-fast: false
+      matrix:
+        saga: ["9.14.3"]      # add new SAGA versions here
+
+    steps:
+      - uses: actions/checkout@v6
+
+      #-----------------------------------------------------
+      # SAGA binaries: only include/ and saga_api.lib are needed
+      - name: Cache SAGA binaries
+        uses: actions/cache@v5
+        id: saga
+        with:
+          path: saga-${{ matrix.saga }}_msw
+          key: saga-msw-${{ matrix.saga }}
+
+      - name: Download SAGA binaries
+        if: steps.saga.outputs.cache-hit != 'true'
+        run: |
+          $v = "${{ matrix.saga }}"
+          $m = $v.Split('.')[0]
+          curl.exe -fL -o saga.zip "https://downloads.sourceforge.net/project/saga-gis/SAGA%20-%20$m/SAGA%20-%20$v/saga-${v}_msw.zip"
+          7z x saga.zip -y | Out-Null
+          if (!(Test-Path "saga-${v}_msw/saga_api.lib")) { throw "saga_api.lib not found in saga-${v}_msw" }
+
+      #-----------------------------------------------------
+      # Visual Studio generator: CMake finds MSVC itself, no developer prompt needed
+      - name: Configure
+        run: |
+          $sdk = "$PWD/saga-${{ matrix.saga }}_msw"
+          cmake -S src -B build -G "Visual Studio 17 2022" -A x64 `
+                -DSAGA_API_INCLUDE="$sdk/include" `
+                -DSAGA_API_LIBRARY="$sdk/saga_api.lib"
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      #-----------------------------------------------------
+      - name: Upload DLL
+        uses: actions/upload-artifact@v7
+        with:
+          name: imagery_deep_learning-saga${{ matrix.saga }}-win64
+          path: build/**/Release/*.dll
+          if-no-files-found: error
+
+      - name: Attach DLL to release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dll = Get-ChildItem build -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          $name = "imagery_deep_learning-saga${{ matrix.saga }}-win64.dll"
+          Copy-Item $dll.FullName $name
+          gh release upload "${{ github.event.release.tag_name }}" $name --clobber
+
+permissions:
+  contents: write             # needed to attach files to releases
