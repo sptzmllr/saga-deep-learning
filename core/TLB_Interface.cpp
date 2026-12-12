@@ -53,10 +53,10 @@ CSG_Tool *		Create_Tool(int i)
 {
 	switch( i )
 	{
-	// 0 - 9: development tools and helpers (1 - 9 reserved)
+	// 0 - 10: development tools and helpers (1 - 10 reserved)
 	case  0: return( new CDL_Model_Run );
 
-	// 10 - : models, IDs stay stable, new models get the next free ID
+	// 11 - : models, IDs stay stable, new models get the next free ID
 	case 11: return( new CDL_OmniCloudMask );
 	case 12: return( new CDL_Delineate_Anything );
 	case 13: return( new CDL_FLAIR );
