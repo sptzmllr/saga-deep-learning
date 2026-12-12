@@ -385,7 +385,7 @@ bool CDL_Directory_Inference::_Match(const CSG_String &Name, const CSG_String &P
 
 //---------------------------------------------------------
 // scene key -> (input grid identifier -> file)
-bool CDL_Directory_Inference::_Find_Scenes(std::map<CSG_String, std::map<CSG_String, CSG_String>> &Scenes)
+bool CDL_Directory_Inference::_Find_Scenes(TDI_Scenes &Scenes)
 {
 	CSG_String Extension = Parameters("EXTENSION")->asString(); Extension.Trim(); Extension.Trim(true);
 
@@ -489,7 +489,7 @@ bool CDL_Directory_Inference::On_Execute(void)
 		_Mirror_To_Tool(pMirror->Get_Parameter(i));
 	}
 
-	std::map<CSG_String, std::map<CSG_String, CSG_String>> Scenes;
+	TDI_Scenes Scenes;
 
 	if( !_Find_Scenes(Scenes) )
 	{
@@ -515,7 +515,7 @@ bool CDL_Directory_Inference::On_Execute(void)
 }
 
 //---------------------------------------------------------
-bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const std::map<CSG_String, CSG_String> &Files)
+bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files &Files)
 {
 	CSG_Data_Manager Data;   // inputs and the tool's outputs of this scene, freed at the end
 

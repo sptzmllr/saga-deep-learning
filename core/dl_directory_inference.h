@@ -19,6 +19,16 @@
 
 
 //---------------------------------------------------------
+struct SDI_Less   // CSG_String's operator< is ambiguous for std::map
+{
+	bool operator () (const CSG_String &a, const CSG_String &b) const { return( a.Cmp(b) < 0 ); }
+};
+
+typedef std::map<CSG_String, CSG_String, SDI_Less> TDI_Files;    // input grid identifier -> file
+typedef std::map<CSG_String, TDI_Files , SDI_Less> TDI_Scenes;   // scene key -> files
+
+
+//---------------------------------------------------------
 class CDL_Directory_Inference : public CSG_Tool
 {
 public:
@@ -54,8 +64,8 @@ private:
 
 	static bool             _Match                  (const CSG_String &Name, const CSG_String &Pattern, CSG_String &Key);
 
-	bool                    _Find_Scenes            (std::map<CSG_String, std::map<CSG_String, CSG_String>> &Scenes);
-	bool                    _Run_Scene              (const CSG_String &Key, const std::map<CSG_String, CSG_String> &Files);
+	bool                    _Find_Scenes            (TDI_Scenes &Scenes);
+	bool                    _Run_Scene              (const CSG_String &Key, const TDI_Files &Files);
 
 	CSG_Grid *              _Get_Grid               (CSG_Data_Manager &Data, const CSG_String &File, int Band);
 	bool                    _Save                   (CSG_Grid *pGrid, const CSG_String &Key);
