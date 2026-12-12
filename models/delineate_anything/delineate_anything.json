@@ -1,0 +1,75 @@
+{
+	"schema_version": 1,
+
+	"name"    : "Delineate Anything",
+	"authors" : "M. Lavreniuk, N. Kussul, A. Shelestov, B. Yailymov, Y. Salii, V. Kuzin, Z. Szantoi",
+	"homepage": "https://github.com/Lavreniuk/Delineate-Anything",
+	"license" : "AGPL-3.0-only",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Lavreniuk, M., Kussul, N., Shelestov, A., Yailymov, B., Salii, Y., Kuzin, V., Szantoi, Z.",
+			"year"   : "2025",
+			"title"  : "Delineate Anything: Resolution-Agnostic Field Boundary Delineation on Satellite Imagery",
+			"where"  : "arXiv:2504.02534.",
+			"url"    : "https://arxiv.org/abs/2504.02534",
+			"text"   : "arXiv"
+		},
+		{ "kind": "website", "url": "https://github.com/Lavreniuk/Delineate-Anything" , "text": "Delineate Anything on GitHub" },
+		{ "kind": "website", "url": "https://huggingface.co/MykolaL/DelineateAnything", "text": "Model weights on Hugging Face" }
+	],
+
+	"requirements": [ "ultralytics>=8.3,<9" ],
+
+	"input": {
+		"bands"     : [ "red", "green", "blue" ],
+		"resolution": "0.25 to 10 m",
+		"values"    : "8 bit, other data stretched linearly"
+	},
+
+	"resources": [
+		{
+			"id"      : "v2",
+			"name"    : "Weights, Delineate Anything v2",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "MykolaL/DelineateAnything",
+			"revision": "46f98c05ece1d57047e36952a8b440583de38f0d",
+			"path"    : "DelineateAnythingv2.pt",
+			"sha256"  : "46700b8a279b07922953a11adaeb5e658d9a2384b6334c8e0a3090886218915a",
+			"size"    : "125 MB",
+			"format"  : "ultralytics",
+			"load"    : "pickle",
+			"license" : "AGPL-3.0-only"
+		},
+		{
+			"id"      : "v1",
+			"name"    : "Weights, Delineate Anything",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "MykolaL/DelineateAnything",
+			"revision": "46f98c05ece1d57047e36952a8b440583de38f0d",
+			"path"    : "DelineateAnything.pt",
+			"sha256"  : "e3dcda35780083aeaefe9425b73b15a30561cdc12c43277041d04f9e88ede029",
+			"size"    : "125 MB",
+			"format"  : "ultralytics",
+			"load"    : "pickle",
+			"license" : "AGPL-3.0-only"
+		},
+		{
+			"id"      : "s",
+			"name"    : "Weights, Delineate Anything S",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "MykolaL/DelineateAnything",
+			"revision": "46f98c05ece1d57047e36952a8b440583de38f0d",
+			"path"    : "DelineateAnything-S.pt",
+			"sha256"  : "5463cdfb73690fc506035e4f7dce26a4c06af6ef4d207570513110c4b879d643",
+			"size"    : "18 MB",
+			"format"  : "ultralytics",
+			"load"    : "pickle",
+			"license" : "AGPL-3.0-only"
+		}
+	]
+}

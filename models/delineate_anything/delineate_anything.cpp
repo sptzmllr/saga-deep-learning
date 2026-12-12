@@ -9,6 +9,7 @@
 
 #include "delineate_anything.h"
 #include "delineate_anything_py.h"
+#include "delineate_anything_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -16,8 +17,8 @@
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-// opencv-python comes with ultralytics
-#define DELANY_PACKAGES     { "ultralytics>=8.3,<9", "huggingface_hub" }
+// packages (opencv-python comes with ultralytics), references and
+// resources: delineate_anything.json
 
 
 ///////////////////////////////////////////////////////////
@@ -48,19 +49,14 @@ CDL_Delineate_Anything::CDL_Delineate_Anything(void)
 		"The Python code is part of this tool. With 'uv' (recommended) a Python environment with "
 		"Ultralytics and PyTorch is created automatically on the first run, which needs an internet "
 		"connection and can take a few minutes. The model weights are downloaded from Hugging Face "
-		"on the first run, too.\n"
+		"on the first run, too, and checked against their checksums on every run.\n"
 		"\n"
-		"Licenses: Delineate Anything code and model weights AGPL-3.0, Ultralytics AGPL-3.0."
+		"Licenses: Ultralytics (Python package) AGPL-3.0."
 	));
 
-	Add_Reference("Lavreniuk, M., Kussul, N., Shelestov, A., Yailymov, B., Salii, Y., Kuzin, V., Szantoi, Z.", "2025",
-		"Delineate Anything: Resolution-Agnostic Field Boundary Delineation on Satellite Imagery",
-		"arXiv:2504.02534.",
-		SG_T("https://arxiv.org/abs/2504.02534"), SG_T("arXiv")
-	);
+	Set_Model_Info(DelAny_JSON);   // references, resources
 
-	Add_Reference("https://github.com/Lavreniuk/Delineate-Anything"     , SG_T("Delineate Anything on GitHub"));
-	Add_Reference("https://huggingface.co/MykolaL/DelineateAnything"    , SG_T("Model weights on Hugging Face"));
+	Add_Dynamic_Description(Get_Resources_Description());
 
 	//-----------------------------------------------------
 	Parameters.Add_Grid("", "RED"  , _TL("Red"  ), _TL(""), PARAMETER_INPUT);
@@ -192,6 +188,8 @@ bool CDL_Delineate_Anything::On_Execute(void)
 	Add_JSON( Params, "min_area"        , Parameters("MIN_AREA"  )->asDouble()                 );
 	Add_JSON( Params, "batch_size"      , Parameters("BATCH_SIZE")->asInt()                    );
 
+	Add_Resources_JSON(Params);   // weights (url, sha256) from delineate_anything.json
+
 	// per band min/max, null = percentiles
 	double Min = 0., Max = 0.; bool bRange = true;
 
@@ -228,7 +226,7 @@ bool CDL_Delineate_Anything::On_Execute(void)
 		Add_JSON( Params, "max", "" );
 	}
 
-	if( !Run_Model(DelAny_Script, DELANY_PACKAGES, Bands, Params, 2) )
+	if( !Run_Model(DelAny_Script, Get_Requirements(), Bands, Params, 2) )
 	{
 		return( false );
 	}
