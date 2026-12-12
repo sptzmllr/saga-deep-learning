@@ -1,0 +1,108 @@
+{
+	"schema_version": 1,
+
+	"name"    : "High Resolution Canopy Height",
+	"authors" : "J. Tolan et al., Meta AI Research (FAIR), with the World Resources Institute",
+	"homepage": "https://github.com/facebookresearch/HighResCanopyHeight",
+	"license" : "Apache-2.0",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Tolan, J., Yang, H.-I., Nosarzewski, B., Couairon, G., Vo, H.V., Brandt, J., Spore, J., Majumdar, S., Haziza, D., Vamaraju, J., Moutakanni, T., Bojanowski, P., Johns, T., White, B., Tiecke, T., Couprie, C.",
+			"year"   : "2024",
+			"title"  : "Very high resolution canopy height maps from RGB imagery using self-supervised vision transformer and convolutional decoder trained on aerial lidar",
+			"where"  : "Remote Sensing of Environment, 300, 113888.",
+			"doi"    : "10.1016/j.rse.2023.113888"
+		},
+		{ "kind": "website", "url": "https://github.com/facebookresearch/HighResCanopyHeight", "text": "HighResCanopyHeight on GitHub" },
+		{ "kind": "website", "url": "https://wri-datalab.earthengine.app/view/submeter-canopyheight", "text": "Global canopy height maps (WRI and Meta)" }
+	],
+
+	"requirements": [ "torchvision", "numpy" ],
+
+	"input": {
+		"bands"     : [ "red", "green", "blue" ],
+		"resolution": "about 0.5 m (Maxar), aerial imagery with the aerial decoder",
+		"values"    : "8 bit"
+	},
+
+	"resources": [
+		{
+			"id"      : "backbone",
+			"name"    : "Model code (DINOv2 backbone)",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "facebookresearch/HighResCanopyHeight",
+			"revision": "84971392fb3a017e53d19e28ee0409d0de5d5d61",
+			"path"    : "models/backbone.py",
+			"sha256"  : "e88fcbc0b3a9814a274146b5a590fec119a5f459e7f533329d093c8dc6ffbc0d",
+			"load"    : "exec",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "dpt_head",
+			"name"    : "Model code (DPT decoder)",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "facebookresearch/HighResCanopyHeight",
+			"revision": "84971392fb3a017e53d19e28ee0409d0de5d5d61",
+			"path"    : "models/dpt_head.py",
+			"sha256"  : "36ac272eb9135adc6121e5d4424cfc3853e8f2524146d74e46b090abc67dd1b8",
+			"load"    : "exec",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "regressor",
+			"name"    : "Model code (aerial normalization network)",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "facebookresearch/HighResCanopyHeight",
+			"revision": "84971392fb3a017e53d19e28ee0409d0de5d5d61",
+			"path"    : "models/regressor.py",
+			"sha256"  : "d39ff38b9bfd795cf2e6a265998f31ef7021d4bc5313727f70de0875a352854e",
+			"load"    : "exec",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "compressed_huge",
+			"name"    : "Checkpoint, satellite (compressed)",
+			"kind"    : "weights",
+			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/compressed_SSLhuge.pth",
+			"size"    : "748 MB",
+			"format"  : "quantized pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "compressed_huge_aerial",
+			"name"    : "Checkpoint, aerial decoder (compressed)",
+			"kind"    : "weights",
+			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/compressed_SSLhuge_aerial.pth",
+			"size"    : "748 MB",
+			"format"  : "quantized pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "huge_satellite",
+			"name"    : "Checkpoint, satellite (full)",
+			"kind"    : "weights",
+			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/SSLhuge_satellite.pth",
+			"size"    : "2.9 GB",
+			"format"  : "pytorch checkpoint",
+			"load"    : "weights_only",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "normalization",
+			"name"    : "Checkpoint, aerial normalization network",
+			"kind"    : "weights",
+			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/aerial_normalization_quantiles_predictor.ckpt",
+			"size"    : "9 MB",
+			"format"  : "pytorch lightning checkpoint",
+			"load"    : "weights_only",
+			"license" : "Apache-2.0"
+		}
+	]
+}

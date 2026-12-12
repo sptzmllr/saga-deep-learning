@@ -44,6 +44,7 @@ CSG_String Get_Info(int i)
 #include "sen2sr/sen2sr.h"
 #include "tofmapper/tofmapper.h"
 #include "dynamic_world/dynamic_world.h"
+#include "canopy_height/canopy_height.h"
 
 
 
@@ -59,9 +60,10 @@ CSG_Tool *		Create_Tool(int i)
 	case  4: return( new CDL_SEN2SR );
 	case  5: return( new CDL_TOFMapper );
 	case  6: return( new CDL_Dynamic_World );
+	case  7: return( new CDL_Canopy_Height );
 
 	//-----------------------------------------------------
-	case  7: return( NULL );
+	case  8: return( NULL );
 	default: return( TLB_INTERFACE_SKIP_TOOL );
 	}
 }

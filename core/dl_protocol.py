@@ -90,21 +90,25 @@ def resource(params, name):
         log("downloading %s" % url)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with urllib.request.urlopen(url, timeout=60) as response, open(path + ".part", "wb") as f:
+            total, done, step = int(response.headers.get("Content-Length") or 0), 0, 100 << 20
             while True:
                 chunk = response.read(1 << 20)
                 if not chunk:
                     break
                 f.write(chunk)
+                done += len(chunk)
+                if total > step and done // step != (done - len(chunk)) // step:   # every 100 MB
+                    log("  %d of %d MB" % (done >> 20, total >> 20))
         os.replace(path + ".part", path)
-
-    if not sha256:
-        log("warning: resource '%s' has no checksum, not verified" % name)
-        return path
 
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             digest.update(chunk)
+
+    if not sha256:   # log it, so it can be added to the model description
+        log("warning: resource '%s' has no checksum, not verified (sha256 %s)" % (name, digest.hexdigest()))
+        return path
 
     if digest.hexdigest() != sha256:
         os.remove(path)   # the next run downloads again
