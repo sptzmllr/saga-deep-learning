@@ -107,6 +107,11 @@ protected:
 	bool                    Set_Model_Info          (const char *JSON);
 	const CSG_MetaData &    Get_Model_Info          (void) const { return( m_Model_Info ); }
 
+	// Python packages of the model description: "requirements" of the variant
+	// ("variants": { "<Variant>": { "requirements": [...] } }) if it has its
+	// own, otherwise the top level "requirements"
+	std::vector<std::string> Get_Requirements       (const CSG_String &Variant = "");
+
 	// HTML list of the resources of the model description (h4 "Resources"),
 	// for Add_Dynamic_Description(). Empty if there are none.
 	CSG_String              Get_Resources_Description(void);

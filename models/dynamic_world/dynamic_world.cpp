@@ -17,9 +17,6 @@
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-#define DW_PACKAGES     { "numpy" }   // plus torch (DL_TORCH_REQUIREMENT)
-
-//---------------------------------------------------------
 static const SG_Char *DW_Bands[9] =   // in model order
 {
 	SG_T("B2"), SG_T("B3"), SG_T("B4"), SG_T("B5"), SG_T("B6"), SG_T("B7"), SG_T("B8"), SG_T("B11"), SG_T("B12")
@@ -219,7 +216,7 @@ bool CDL_Dynamic_World::On_Execute(void)
 
 	Add_Resources_JSON(Params);   // model code and weights (url, sha256) from dw.json
 
-	if( !Run_Model(DW_Script, DW_PACKAGES, Bands, Params, bProbs ? 11 : 2) )
+	if( !Run_Model(DW_Script, Get_Requirements(), Bands, Params, bProbs ? 11 : 2) )
 	{
 		return( false );
 	}

@@ -463,6 +463,37 @@ void CDL_Tool_Base::_Add_Model_Classes(void)
 }
 
 //---------------------------------------------------------
+std::vector<std::string> CDL_Tool_Base::Get_Requirements(const CSG_String &Variant)
+{
+	const CSG_MetaData *pNode = &m_Model_Info;
+
+	if( !Variant.is_Empty() )
+	{
+		const CSG_MetaData *pVariants = m_Model_Info.Get_Child("variants");
+		const CSG_MetaData *pVariant  = pVariants ? pVariants->Get_Child(Variant) : NULL;
+
+		if( pVariant && pVariant->Get_Child("requirements") )
+		{
+			pNode = pVariant;
+		}
+	}
+
+	std::vector<std::string> Requirements;
+
+	const CSG_MetaData *pList = pNode->Get_Child("requirements");
+
+	for(int i=0; pList && i<pList->Get_Children_Count(); i++)
+	{
+		if( !pList->Get_Child(i)->Get_Content().is_Empty() )
+		{
+			Requirements.push_back(to_utf8(pList->Get_Child(i)->Get_Content()));
+		}
+	}
+
+	return( Requirements );
+}
+
+//---------------------------------------------------------
 // One block per resource, three lines:
 //   <b>Name</b> (size) &middot; license
 //   source link (repository/path or URL)
@@ -537,6 +568,13 @@ CSG_String CDL_Tool_Base::Get_Resources_Description(void)
 			else if( Source.Cmp("user") == 0 )
 			{
 				HTML += CSG_String::Format("<br>%s", _TL("provided by the user"));
+			}
+
+			CSG_String Package = _Get_Content(pRes, "managed_by");
+
+			if( !Package.is_Empty() )   // the package downloads it itself
+			{
+				HTML += CSG_String::Format("<br>%s: %s", _TL("downloaded by the Python package"), Package.c_str());
 			}
 		}
 
