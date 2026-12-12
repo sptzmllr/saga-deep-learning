@@ -126,9 +126,11 @@ def _ch_model(params, torch, modules, variant):
         state = checkpoint["state_dict"] if "state_dict" in checkpoint else checkpoint
 
     result = model.load_state_dict(state, strict=False)   # strict=False as the reference
-    if result.missing_keys:
+    # mask_token is only used for DINOv2's masked pretraining, not for inference
+    missing = [k for k in result.missing_keys if not k.endswith("mask_token")]
+    if missing:
         raise RuntimeError("checkpoint does not fit the model, %d missing keys (e.g. %s)"
-            % (len(result.missing_keys), result.missing_keys[0]))
+            % (len(missing), missing[0]))
     if result.unexpected_keys:
         log("%d unexpected keys in the checkpoint ignored" % len(result.unexpected_keys))
     return model.eval()
