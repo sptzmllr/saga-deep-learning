@@ -1,0 +1,56 @@
+{
+	"schema_version": 1,
+
+	"name"    : "OmniCloudMask",
+	"authors" : "N. Wright, J.M.A. Duncan, J.N. Callow, S.E. Thompson, R.J. George, DPIRD Western Australia",
+	"homepage": "https://github.com/DPIRD-DMA/OmniCloudMask",
+	"license" : "MIT",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Wright, N., Duncan, J.M.A., Callow, J.N., Thompson, S.E., George, R.J.",
+			"year"   : "2025",
+			"title"  : "Training sensor-agnostic deep learning models for remote sensing: Achieving state-of-the-art cloud and cloud shadow identification with OmniCloudMask",
+			"where"  : "Remote Sensing of Environment, 322, 114694.",
+			"doi"    : "10.1016/j.rse.2025.114694"
+		},
+		{ "kind": "website", "url": "https://github.com/DPIRD-DMA/OmniCloudMask", "text": "OmniCloudMask on GitHub" },
+		{ "kind": "website", "url": "https://omnicloudmask.readthedocs.io"     , "text": "OmniCloudMask Documentation" },
+		{ "kind": "website", "url": "https://docs.astral.sh/uv/"                , "text": "uv Python package manager" }
+	],
+
+	"requirements": [ "omnicloudmask>=1.8" ],
+
+	"variants": {
+		"3.0": { "requirements": [ "omnicloudmask[legacy]>=1.8" ] },
+		"2.0": { "requirements": [ "omnicloudmask[legacy]>=1.8" ] },
+		"1.0": { "requirements": [ "omnicloudmask[legacy]>=1.8" ] }
+	},
+
+	"input": {
+		"bands"     : [ "red", "green", "near infrared" ],
+		"resolution": "10 to 50 m, down to 5 m with recent model versions",
+		"sensors"   : "sensor agnostic, e.g. Sentinel-2, Landsat, PlanetScope, Maxar"
+	},
+
+	"resources": [
+		{
+			"id"        : "weights",
+			"name"      : "Weights",
+			"kind"      : "weights",
+			"managed_by": "omnicloudmask",
+			"license"   : "MIT"
+		}
+	],
+
+	"classes": {
+		"nodata": 255,
+		"items" : [
+			{ "value": 0, "name": "Clear"       , "nodata": true },
+			{ "value": 1, "name": "Thick Cloud" , "color": "#ffffff" },
+			{ "value": 2, "name": "Thin Cloud"  , "color": "#aaaaaa" },
+			{ "value": 3, "name": "Cloud Shadow", "color": "#3c3c3c" }
+		]
+	}
+}

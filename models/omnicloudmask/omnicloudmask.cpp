@@ -9,6 +9,7 @@
 
 #include "omnicloudmask.h"
 #include "omnicloudmask_py.h"
+#include "omnicloudmask_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -16,8 +17,7 @@
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-#define OCM_PACKAGE         "omnicloudmask>=1.8"
-#define OCM_PACKAGE_LEGACY  "omnicloudmask[legacy]>=1.8"   // model versions 1.0 - 3.0
+// packages, references, classes and resources: omnicloudmask.json
 
 
 ///////////////////////////////////////////////////////////
@@ -37,28 +37,18 @@ CDL_OmniCloudMask::CDL_OmniCloudMask(void)
 		"sizes from 10 to 50 m (down to 5 m with recent model versions), finer data should be "
 		"resampled to 10 m first. Known to work with Sentinel-2, Landsat, PlanetScope and Maxar.\n"
 		"\n"
-		"Output classes: 0 = clear, 1 = thick cloud, 2 = thin cloud, 3 = cloud shadow.\n"
-		"\n"
 		"The Python code is part of this tool. With 'uv' (recommended) a Python environment with "
 		"OmniCloudMask and PyTorch is created automatically on the first run, which needs an "
 		"internet connection and can take a few minutes. The model weights are downloaded on the "
 		"first run, too. Grid data are passed through pipes, no temporary files are written.\n"
 		"\n"
-		"Licenses: OmniCloudMask code and model weights MIT."
+		"Licenses: OmniCloudMask (Python package) MIT."
 	));
 
-	Add_Reference("https://github.com/DPIRD-DMA/OmniCloudMask", SG_T("OmniCloudMask on GitHub"));
-	Add_Reference("https://omnicloudmask.readthedocs.io"     , SG_T("OmniCloudMask Documentation"));
-	Add_Reference("https://docs.astral.sh/uv/"                , SG_T("uv Python package manager"));
+	Set_Model_Info(OCM_JSON);   // references, classes, resources
 
-	Add_Classification_Class( 0, _TL("Clear"       ), SG_COLOR_NONE 		   , true );
-	Add_Classification_Class( 1, _TL("Thick Cloud" ), SG_GET_RGB(255, 255, 255) );
-	Add_Classification_Class( 2, _TL("Thin Cloud"  ), SG_GET_RGB(170, 170, 170) );
-	Add_Classification_Class( 3, _TL("Cloud Shadow"), SG_GET_RGB( 60,  60,  60) );
-
-	CSG_String HTML = Get_Classes_Description();
-	
-	Add_Dynamic_Description(HTML);
+	Add_Dynamic_Description(Get_Classes_Description  ());
+	Add_Dynamic_Description(Get_Resources_Description());
 
 
 	//-----------------------------------------------------
@@ -159,7 +149,8 @@ bool CDL_OmniCloudMask::On_Execute(void)
 		Parameters("NIR"  )->asGrid()
 	};
 
-	if( !Run_Model(OCM_Script, { Parameters("VERSION")->asInt() >= 2 ? OCM_PACKAGE_LEGACY : OCM_PACKAGE }, Bands, Params, bConfidence ? 5 : 1) )
+	// versions before 4.0 need the 'legacy' extra, see "variants" in omnicloudmask.json
+	if( !Run_Model(OCM_Script, Get_Requirements(Parameters("VERSION")->asChoice()->Get_Data()), Bands, Params, bConfidence ? 5 : 1) )
 	{
 		return( false );
 	}
