@@ -23,6 +23,7 @@
 
 #include "dl_process.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -70,6 +71,12 @@ protected:
 	                                                 const std::vector<CSG_Grid *> &Bands, const CSG_MetaData &Params,
 	                                                 int nBands_Expected = -1, bool bScaled = false, bool bTorch = true);
 
+	// pGrid on the tool's grid system: pGrid itself if it is on it already,
+	// otherwise a resampled copy (Float) that Resampled then owns. Lets a tool
+	// take inputs of another resolution, e.g. the 20 m bands of Sentinel-2.
+	CSG_Grid *              Get_On_System           (CSG_Grid *pGrid, std::unique_ptr<CSG_Grid> &Resampled,
+	                                                 TSG_Grid_Resampling Resampling = GRID_RESAMPLING_Bilinear);
+
 	// grid system of the result: the tool's system, or a finer one with the
 	// same extent if the model returned a scaled result
 	CSG_Grid_System         Get_Result_System       (void);
@@ -93,6 +100,30 @@ protected:
 	// array node, add the items with Add_JSON(*pArray, "item", ...)
 	static CSG_MetaData * Add_JSON_Array(CSG_MetaData &P, const CSG_String &Key);
 
+	// model description, the embedded models/<name>/<name>.json (UTF-8):
+	// adds its references (Add_Reference) and classes (Add_Classification_Class),
+	// the whole description stays available with Get_Model_Info().
+	// Returns false if the JSON can not be parsed.
+	bool                    Set_Model_Info          (const char *JSON);
+	const CSG_MetaData &    Get_Model_Info          (void) const { return( m_Model_Info ); }
+
+	// Python packages of the model description: "requirements" of the variant
+	// ("variants": { "<Variant>": { "requirements": [...] } }) if it has its
+	// own, otherwise the top level "requirements"
+	std::vector<std::string> Get_Requirements       (const CSG_String &Variant = "");
+
+	// HTML list of the resources of the model description (h4 "Resources"),
+	// for Add_Dynamic_Description(). Empty if there are none.
+	CSG_String              Get_Resources_Description(void);
+
+	// adds "resources" to the model parameters: { "<id>": { "url", "sha256" } }
+	// for each resource of the model description, read with resource() in Python
+	void                    Add_Resources_JSON      (CSG_MetaData &Params);
+
+	// download URL of a resource: source "github" / "huggingface" (repo,
+	// revision, path) or "url" (url)
+	static CSG_String       Get_Resource_URL        (const CSG_MetaData *pResource);
+
 	void Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData = false );
 	CSG_String 				Get_Classes_Description(void);
 	CSG_Table 				Get_Classes_LUT(void);
@@ -109,6 +140,14 @@ protected:
 	int                     m_Scale = 1;   // result cells per input cell along each axis
 
 private:
+
+	CSG_MetaData m_Model_Info;
+
+	void                    _Add_Model_References   (void);
+	void                    _Add_Model_Classes      (void);
+
+	static void             _Get_Items              (const CSG_MetaData *pParent, const CSG_String &Key, std::vector<const CSG_MetaData *> &Items);
+	static CSG_String       _Get_Content            (const CSG_MetaData *pNode, const CSG_String &Key);
 
 	CSG_Table m_Classes;
 	

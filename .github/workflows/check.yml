@@ -34,6 +34,9 @@ jobs:
             python -m py_compile /tmp/combined.py || { echo "::error file=$f::does not compile together with core/dl_protocol.py"; exit 1; }
           done
 
-      - name: resources.json
+      - name: JSON files
         run: |
-          python -m json.tool resources.json > /dev/null
+          # resources.json and the model descriptions models/<name>/*.json
+          for f in resources.json models/*/*.json; do
+            python -m json.tool "$f" > /dev/null || { echo "::error file=$f::invalid JSON"; exit 1; }
+          done

@@ -1,0 +1,76 @@
+{
+	"schema_version": 1,
+
+	"name"    : "Dynamic World",
+	"authors" : "Google, in partnership with National Geographic and the World Resources Institute",
+	"homepage": "https://dynamicworld.app",
+	"license" : "Apache-2.0",
+	"notice"  : "This code is produced for the Dynamic World Project by Google in partnership with National Geographic and the World Resources Institute.",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Brown, C.F., Brumby, S.P., Guzder-Williams, B., Birch, T., Hyde, S.B., Mazzariello, J., Czerwinski, W., Pasquarella, V.J., Haertel, R., Ilyushchenko, S., Schwehr, K., Weisse, M., Stolle, F., Hanson, C., Guinan, O., Moore, R., Tait, A.M.",
+			"year"   : "2022",
+			"title"  : "Dynamic World, Near real-time global 10 m land use land cover mapping",
+			"where"  : "Scientific Data, 9, 251.",
+			"doi"    : "10.1038/s41597-022-01307-4"
+		},
+		{ "kind": "website", "url": "https://github.com/google/dynamicworld"            , "text": "Dynamic World model on GitHub" },
+		{ "kind": "website", "url": "https://github.com/calebrob6/dynamic_world_pytorch", "text": "PyTorch port on GitHub" },
+		{ "kind": "website", "url": "https://dynamicworld.app"                         , "text": "Dynamic World" }
+	],
+
+	"requirements": [ "numpy" ],
+
+	"input": {
+		"sensor"    : "Sentinel-2 L1C (top of atmosphere)",
+		"bands"     : [ "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B11", "B12" ],
+		"resolution": "10 m, bilinear resampled",
+		"values"    : "reflectance x 10000"
+	},
+
+	"resources": [
+		{
+			"id"      : "code",
+			"name"    : "Model code",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "calebrob6/dynamic_world_pytorch",
+			"revision": "626dc9114145f31534c5d6cebd28816f81c5e284",
+			"path"    : "dynamic_world.py",
+			"sha256"  : "70dbb8107cfdcd672ee16aaba4bbb97b48f08f1a07970a6e6466104c3c0afaff",
+			"load"    : "exec",
+			"license" : "Apache-2.0"
+		},
+		{
+			"id"      : "weights",
+			"name"    : "Weights",
+			"kind"    : "weights",
+			"source"  : "github",
+			"repo"    : "calebrob6/dynamic_world_pytorch",
+			"revision": "626dc9114145f31534c5d6cebd28816f81c5e284",
+			"path"    : "weights/dynamic_world.pt",
+			"sha256"  : "a70b3a60ceec1bd468dee75b94d30c511ecfbf19b31cd4a3c205c3dc2b8efb94",
+			"size"    : "957 KB",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "Apache-2.0"
+		}
+	],
+
+	"classes": {
+		"nodata": 255,
+		"items" : [
+			{ "value": 0, "name": "Water"             , "color": "#419bdf" },
+			{ "value": 1, "name": "Trees"             , "color": "#397d49" },
+			{ "value": 2, "name": "Grass"             , "color": "#88b053" },
+			{ "value": 3, "name": "Flooded vegetation", "color": "#7a87c6" },
+			{ "value": 4, "name": "Crops"             , "color": "#e49635" },
+			{ "value": 5, "name": "Shrub and scrub"   , "color": "#dfc35a" },
+			{ "value": 6, "name": "Built area"        , "color": "#c4281b" },
+			{ "value": 7, "name": "Bare ground"       , "color": "#a59b8f" },
+			{ "value": 8, "name": "Snow and ice"      , "color": "#b39fe1" }
+		]
+	}
+}

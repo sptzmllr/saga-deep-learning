@@ -8,6 +8,8 @@
 //////////////////////////////////////////////////////////
 
 #include "dl_tool_base.h"
+
+#include <cstdlib>
 #include "dl_protocol_py.h"
 
 #include <cmath>
@@ -374,6 +376,360 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 	return( Run_Model(Script, Packages, Bands, to_utf8(JSON), nBands_Expected, bScaled, bTorch) );
 }
 
+///////////////////////////////////////////////////////////
+//                                                       //
+//  Model description (models/<name>/<name>.json)        //
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+bool CDL_Tool_Base::Set_Model_Info(const char *JSON)
+{
+	m_Model_Info.Destroy();
+
+	if( !JSON || !m_Model_Info.from_JSON(from_utf8(JSON)) )
+	{
+		SG_UI_Msg_Add_Error(CSG_String::Format("%s: %s", Get_Name().c_str(), _TL("failed to parse the model description (JSON)")));
+
+		return( false );
+	}
+
+	_Add_Model_References();
+	_Add_Model_Classes   ();
+
+	return( true );
+}
+
+//---------------------------------------------------------
+// kind "paper"  : authors, year, title, where, and doi or url (+ text)
+// kind "website": url, text
+// Link text of a DOI is "doi:<doi>".
+void CDL_Tool_Base::_Add_Model_References(void)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "references", Items);
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pRef = Items[i];
+
+		CSG_String Kind = _Get_Content(pRef, "kind");
+		CSG_String Link = _Get_Content(pRef, "url" );
+		CSG_String Text = _Get_Content(pRef, "text");
+
+		if( Kind.Cmp("paper") == 0 )
+		{
+			CSG_String DOI = _Get_Content(pRef, "doi");
+
+			if( !DOI.is_Empty() )
+			{
+				Link = "https://doi.org/" + DOI;
+				Text = "doi:" + DOI;
+			}
+
+			Add_Reference(
+				_Get_Content(pRef, "authors"), _Get_Content(pRef, "year"),
+				_Get_Content(pRef, "title"  ), _Get_Content(pRef, "where"),
+				Link.is_Empty() ? NULL : Link.c_str(), Text.is_Empty() ? NULL : Text.c_str()
+			);
+		}
+		else if( !Link.is_Empty() )   // "website" and anything unknown with a link
+		{
+			Add_Reference(Link, Text.is_Empty() ? NULL : Text.c_str());
+		}
+	}
+}
+
+//---------------------------------------------------------
+// classes: { "nodata": n, "items": [ { "value", "name", "color", "nodata": true/false } ] }
+void CDL_Tool_Base::_Add_Model_Classes(void)
+{
+	const CSG_MetaData *pClasses = m_Model_Info.Get_Child("classes");
+
+	std::vector<const CSG_MetaData *> Items; _Get_Items(pClasses, "items", Items);
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pClass = Items[i];
+
+		long Color = SG_COLOR_BLACK; SG_Color_From_Text(_Get_Content(pClass, "color"), Color);
+		
+		Add_Classification_Class(
+			_Get_Content(pClass, "value").asInt(),
+			SG_Translate(_Get_Content(pClass, "name")),
+			Color,
+			_Get_Content(pClass, "nodata").Cmp("true") == 0
+		);
+	}
+}
+
+//---------------------------------------------------------
+std::vector<std::string> CDL_Tool_Base::Get_Requirements(const CSG_String &Variant)
+{
+	const CSG_MetaData *pNode = &m_Model_Info;
+
+	if( !Variant.is_Empty() )
+	{
+		const CSG_MetaData *pVariants = m_Model_Info.Get_Child("variants");
+		const CSG_MetaData *pVariant  = pVariants ? pVariants->Get_Child(Variant) : NULL;
+
+		if( pVariant && pVariant->Get_Child("requirements") )
+		{
+			pNode = pVariant;
+		}
+	}
+
+	std::vector<std::string> Requirements;
+
+	const CSG_MetaData *pList = pNode->Get_Child("requirements");
+
+	for(int i=0; pList && i<pList->Get_Children_Count(); i++)
+	{
+		if( !pList->Get_Child(i)->Get_Content().is_Empty() )
+		{
+			Requirements.push_back(to_utf8(pList->Get_Child(i)->Get_Content()));
+		}
+	}
+
+	return( Requirements );
+}
+
+//---------------------------------------------------------
+// One block per resource, three lines:
+//   <b>Name</b> (size) &middot; license
+//   source link (repository/path or URL)
+//   small grey: commit for git sources, sha256 for downloads, how it is loaded
+CSG_String CDL_Tool_Base::Get_Resources_Description(void)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);
+
+	if( Items.empty() )
+	{
+		return( "" );
+	}
+
+	CSG_String HTML = CSG_String::Format("\n<h4>%s</h4>", _TL("Resources"));
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pRes = Items[i];
+
+		CSG_String Source   = _Get_Content(pRes, "source"  ), Repo = _Get_Content(pRes, "repo"), Path = _Get_Content(pRes, "path");
+		CSG_String Revision = _Get_Content(pRes, "revision"), SHA  = _Get_Content(pRes, "sha256");
+		CSG_String License  = _Get_Content(pRes, "license" ), Load = _Get_Content(pRes, "load");
+		CSG_String Name     = _Get_Content(pRes, "name"    ), Size = _Get_Content(pRes, "size");
+
+		if( Name.is_Empty() )   // fall back to the kind
+		{
+			Name = _Get_Content(pRes, "kind");
+		}
+
+		//-------------------------------------------------
+		// line 1: name (size) &middot; license
+		HTML += "<p><b>" + Name + "</b>";
+
+		if( !Size.is_Empty() )
+		{
+			HTML += " (" + Size + ")";
+		}
+
+		if( License.is_Empty() || License.Cmp("NOASSERTION") == 0 )
+		{
+			HTML += CSG_String::Format(" &middot; <i>%s</i>", _TL("license not stated"));
+		}
+		else if( License.Find("LicenseRef-") == 0 )   // no SPDX page for those
+		{
+			HTML += " &middot; " + License;
+		}
+		else
+		{
+			HTML += " &middot; <a href=\"https://spdx.org/licenses/" + License + ".html\">" + License + "</a>";
+		}
+
+		//-------------------------------------------------
+		// line 2: where it comes from
+		bool bGit = (Source.Cmp("github") == 0 || Source.Cmp("huggingface") == 0) && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty();
+
+		if( bGit )
+		{
+			CSG_String Link = Source.Cmp("github") == 0
+				? "https://github.com/"      + Repo + "/blob/" + Revision + "/" + Path
+				: "https://huggingface.co/"  + Repo + "/blob/" + Revision + "/" + Path;
+
+			HTML += "<br><a href=\"" + Link + "\">" + Repo + "/" + Path + "</a>";
+		}
+		else
+		{
+			CSG_String URL = Get_Resource_URL(pRes);
+
+			if( !URL.is_Empty() )
+			{
+				HTML += "<br><a href=\"" + URL + "\">" + URL + "</a>";
+			}
+			else if( Source.Cmp("user") == 0 )
+			{
+				HTML += CSG_String::Format("<br>%s", _TL("provided by the user"));
+			}
+
+			CSG_String Package = _Get_Content(pRes, "managed_by");
+
+			if( !Package.is_Empty() )   // the package downloads it itself
+			{
+				HTML += CSG_String::Format("<br>%s: %s", _TL("downloaded by the Python package"), Package.c_str());
+			}
+		}
+
+		//-------------------------------------------------
+		// line 3: version and loading, small and grey
+		CSG_String Note;
+
+		if( bGit )
+		{
+			Note = "commit <tt>" + Revision.Left(7) + "</tt>";
+		}
+		else if( SHA.Length() > 16 )
+		{
+			Note = "sha256 <tt>" + SHA.Left(8) + "&hellip;" + SHA.Right(8) + "</tt>";
+		}
+
+		CSG_String How;
+
+		if     ( Load.Cmp("exec"        ) == 0 ) { How = _TL("runs as Python code"          ); }
+		else if( Load.Cmp("remote_code" ) == 0 ) { How = _TL("brings and runs its own code" ); }
+		else if( Load.Cmp("pickle"      ) == 0 ) { How = _TL("unpickled, may run code"      ); }
+		else if( Load.Cmp("weights_only") == 0 ) { How = _TL("safe loader (weights only)"   ); }
+
+		if( !How.is_Empty() )
+		{
+			Note += (Note.is_Empty() ? "" : " &middot; ") + How;
+		}
+
+		if( !Note.is_Empty() )
+		{
+			HTML += "<br><font size=\"-1\" color=\"#808080\">" + Note + "</font>";
+		}
+
+		HTML += "</p>";
+	}
+
+	return( HTML );
+}
+
+//---------------------------------------------------------
+CSG_Grid * CDL_Tool_Base::Get_On_System(CSG_Grid *pGrid, std::unique_ptr<CSG_Grid> &Resampled, TSG_Grid_Resampling Resampling)
+{
+	if( !pGrid || pGrid->Get_System() == Get_System() )
+	{
+		return( pGrid );
+	}
+
+	Process_Set_Text(CSG_String::Format("%s: %s", _TL("resampling"), pGrid->Get_Name()));
+
+	Resampled.reset(new CSG_Grid(Get_System(), SG_DATATYPE_Float));
+
+	if( !Resampled->Assign(pGrid, Resampling) )
+	{
+		Resampled.reset(); return( NULL );
+	}
+
+	Resampled->Set_Name(pGrid->Get_Name());
+
+	return( Resampled.get() );
+}
+
+//---------------------------------------------------------
+void CDL_Tool_Base::Add_Resources_JSON(CSG_MetaData &Params)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);
+
+	CSG_MetaData *pResources = NULL;
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		CSG_String ID = _Get_Content(Items[i], "id"), URL = Get_Resource_URL(Items[i]);
+
+		if( !ID.is_Empty() && !URL.is_Empty() )
+		{
+			if( !pResources )
+			{
+				pResources = Params.Add_Child("resources");   // object, created only when it gets children
+			}
+
+			CSG_MetaData *pResource = pResources->Add_Child(ID);
+
+			Add_JSON(*pResource, "url"   , URL);
+			Add_JSON(*pResource, "sha256", _Get_Content(Items[i], "sha256"));   // empty -> null
+		}
+	}
+
+	if( !pResources )
+	{
+		Add_JSON(Params, "resources", "");   // null
+	}
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::Get_Resource_URL(const CSG_MetaData *pResource)
+{
+	CSG_String Source   = _Get_Content(pResource, "source"  );
+	CSG_String Repo     = _Get_Content(pResource, "repo"    );
+	CSG_String Revision = _Get_Content(pResource, "revision");
+	CSG_String Path     = _Get_Content(pResource, "path"    );
+
+	if( Source.Cmp("github") == 0 && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty() )
+	{
+		return( "https://raw.githubusercontent.com/" + Repo + "/" + Revision + "/" + Path );
+	}
+
+	if( Source.Cmp("huggingface") == 0 && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty() )
+	{
+		return( "https://huggingface.co/" + Repo + "/resolve/" + Revision + "/" + Path );
+	}
+
+	return( _Get_Content(pResource, "url") );
+}
+
+//---------------------------------------------------------
+// Array items of pParent's child Key. Works for both ways an array of
+// objects may be stored: as children of the array node, or as repeated
+// children named Key.
+void CDL_Tool_Base::_Get_Items(const CSG_MetaData *pParent, const CSG_String &Key, std::vector<const CSG_MetaData *> &Items)
+{
+	if( !pParent ) { return; }
+
+	for(int i=0; i<pParent->Get_Children_Count(); i++)
+	{
+		const CSG_MetaData *pChild = pParent->Get_Child(i);
+
+		if( pChild->Get_Name().Cmp(Key) == 0 )
+		{
+			if( pChild->Get_Children_Count() > 0 && pChild->Get_Child(0)->Get_Children_Count() > 0 )
+			{
+				for(int j=0; j<pChild->Get_Children_Count(); j++)   // array node
+				{
+					Items.push_back(pChild->Get_Child(j));
+				}
+			}
+			else if( pChild->Get_Children_Count() > 0 )              // repeated key, object item
+			{
+				Items.push_back(pChild);
+			}
+		}
+	}
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::_Get_Content(const CSG_MetaData *pNode, const CSG_String &Key)
+{
+	const CSG_MetaData *pChild = pNode ? pNode->Get_Child(Key) : NULL;
+
+	if( !pChild || pChild->Cmp_Property("type", "null") )
+	{
+		return( "" );
+	}
+
+	return( pChild->Get_Content() );
+}
+
 //---------------------------------------------------------
 void CDL_Tool_Base::Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData )
 {
@@ -402,7 +758,7 @@ CSG_String CDL_Tool_Base::Get_Classes_Description(void)
 		return( "" );
 	}
 
-	CSG_String HTML = CSG_String::Format("\n<table border=\"1\" width=\"100%%\"><tr><th>%s</th><th>%s</th><th>%s</th></tr>", _TL("Class"), _TL("Value"), _TL("Color"));
+	CSG_String HTML = CSG_String::Format("\n<h4>%s</h4><table border=\"1\" width=\"100%%\"><tr><th>%s</th><th>%s</th><th>%s</th></tr>", _TL("Classes"), _TL("Class"), _TL("Value"), _TL("Color"));
 
 	for( int i=0; i<m_Classes.Get_Count(); i++ )
 	{
