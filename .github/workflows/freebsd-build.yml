@@ -42,7 +42,7 @@ jobs:
             set -e
             pkg query '%v' saga | sed 's/_.*//' > saga-version
             cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-            cmake --build build --parallel
+            cmake --build build --parallel "$(sysctl -n hw.ncpu)"   # BSD make needs a number for -j
 
       #-----------------------------------------------------
       # the library keeps its name (libdeep_learning.so), SAGA derives the
