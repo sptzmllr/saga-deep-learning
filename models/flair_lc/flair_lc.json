@@ -77,7 +77,7 @@
 			{ "value": 12, "name": "Plowed land"          , "color": "#e4df7c" },
 			{ "value": 13, "name": "Swimming pool"        , "color": "#3de6eb" },
 			{ "value": 14, "name": "Snow"                 , "color": "#ffffff" },
-			{ "value": 18, "name": "Greenhouse"           , "color": "#8ab3a0" }
+			{ "value": 18, "name": "Greenhouse"           , "color": "#9999ff" }
 		]
 	}
 }
