@@ -53,17 +53,20 @@ CSG_Tool *		Create_Tool(int i)
 {
 	switch( i )
 	{
+	// 0 - 10: development tools and helpers (1 - 10 reserved)
 	case  0: return( new CDL_Model_Run );
-	case  1: return( new CDL_OmniCloudMask );
-	case  2: return( new CDL_Delineate_Anything );
-	case  3: return( new CDL_FLAIR );
-	case  4: return( new CDL_SEN2SR );
-	case  5: return( new CDL_TOFMapper );
-	case  6: return( new CDL_Dynamic_World );
-	case  7: return( new CDL_Canopy_Height );
+
+	// 11 - : models, IDs stay stable, new models get the next free ID
+	case 11: return( new CDL_OmniCloudMask );
+	case 12: return( new CDL_Delineate_Anything );
+	case 13: return( new CDL_FLAIR );
+	case 14: return( new CDL_SEN2SR );
+	case 15: return( new CDL_TOFMapper );
+	case 16: return( new CDL_Dynamic_World );
+	case 17: return( new CDL_Canopy_Height );
 
 	//-----------------------------------------------------
-	case  8: return( NULL );
+	case 18: return( NULL );   // end of the list, unused IDs below are skipped
 	default: return( TLB_INTERFACE_SKIP_TOOL );
 	}
 }
