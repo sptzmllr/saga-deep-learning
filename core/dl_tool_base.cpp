@@ -463,6 +463,120 @@ void CDL_Tool_Base::_Add_Model_Classes(void)
 }
 
 //---------------------------------------------------------
+// One block per resource, three lines:
+//   <b>Name</b> (size) &middot; license
+//   source link (repository/path or URL)
+//   small grey: commit for git sources, sha256 for downloads, how it is loaded
+CSG_String CDL_Tool_Base::Get_Resources_Description(void)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);
+
+	if( Items.empty() )
+	{
+		return( "" );
+	}
+
+	CSG_String HTML = CSG_String::Format("\n<h4>%s</h4>", _TL("Resources"));
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pRes = Items[i];
+
+		CSG_String Source   = _Get_Content(pRes, "source"  ), Repo = _Get_Content(pRes, "repo"), Path = _Get_Content(pRes, "path");
+		CSG_String Revision = _Get_Content(pRes, "revision"), SHA  = _Get_Content(pRes, "sha256");
+		CSG_String License  = _Get_Content(pRes, "license" ), Load = _Get_Content(pRes, "load");
+		CSG_String Name     = _Get_Content(pRes, "name"    ), Size = _Get_Content(pRes, "size");
+
+		if( Name.is_Empty() )   // fall back to the kind
+		{
+			Name = _Get_Content(pRes, "kind");
+		}
+
+		//-------------------------------------------------
+		// line 1: name (size) &middot; license
+		HTML += "<p><b>" + Name + "</b>";
+
+		if( !Size.is_Empty() )
+		{
+			HTML += " (" + Size + ")";
+		}
+
+		if( License.is_Empty() || License.Cmp("NOASSERTION") == 0 )
+		{
+			HTML += CSG_String::Format(" &middot; <i>%s</i>", _TL("license not stated"));
+		}
+		else if( License.Find("LicenseRef-") == 0 )   // no SPDX page for those
+		{
+			HTML += " &middot; " + License;
+		}
+		else
+		{
+			HTML += " &middot; <a href=\"https://spdx.org/licenses/" + License + ".html\">" + License + "</a>";
+		}
+
+		//-------------------------------------------------
+		// line 2: where it comes from
+		bool bGit = (Source.Cmp("github") == 0 || Source.Cmp("huggingface") == 0) && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty();
+
+		if( bGit )
+		{
+			CSG_String Link = Source.Cmp("github") == 0
+				? "https://github.com/"      + Repo + "/blob/" + Revision + "/" + Path
+				: "https://huggingface.co/"  + Repo + "/blob/" + Revision + "/" + Path;
+
+			HTML += "<br><a href=\"" + Link + "\">" + Repo + "/" + Path + "</a>";
+		}
+		else
+		{
+			CSG_String URL = Get_Resource_URL(pRes);
+
+			if( !URL.is_Empty() )
+			{
+				HTML += "<br><a href=\"" + URL + "\">" + URL + "</a>";
+			}
+			else if( Source.Cmp("user") == 0 )
+			{
+				HTML += CSG_String::Format("<br>%s", _TL("provided by the user"));
+			}
+		}
+
+		//-------------------------------------------------
+		// line 3: version and loading, small and grey
+		CSG_String Note;
+
+		if( bGit )
+		{
+			Note = "commit <tt>" + Revision.Left(7) + "</tt>";
+		}
+		else if( SHA.Length() > 16 )
+		{
+			Note = "sha256 <tt>" + SHA.Left(8) + "&hellip;" + SHA.Right(8) + "</tt>";
+		}
+
+		CSG_String How;
+
+		if     ( Load.Cmp("exec"        ) == 0 ) { How = _TL("runs as Python code"          ); }
+		else if( Load.Cmp("remote_code" ) == 0 ) { How = _TL("brings and runs its own code" ); }
+		else if( Load.Cmp("pickle"      ) == 0 ) { How = _TL("unpickled, may run code"      ); }
+		else if( Load.Cmp("weights_only") == 0 ) { How = _TL("safe loader (weights only)"   ); }
+
+		if( !How.is_Empty() )
+		{
+			Note += (Note.is_Empty() ? "" : " &middot; ") + How;
+		}
+
+		if( !Note.is_Empty() )
+		{
+			HTML += "<br><font size=\"-1\" color=\"#808080\">" + Note + "</font>";
+		}
+
+		HTML += "</p>";
+	}
+
+	return( HTML );
+}
+
+//---------------------------------------------------------
 void CDL_Tool_Base::Add_Resources_JSON(CSG_MetaData &Params)
 {
 	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);

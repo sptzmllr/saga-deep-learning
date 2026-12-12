@@ -100,6 +100,10 @@ protected:
 	bool                    Set_Model_Info          (const char *JSON);
 	const CSG_MetaData &    Get_Model_Info          (void) const { return( m_Model_Info ); }
 
+	// HTML list of the resources of the model description (h4 "Resources"),
+	// for Add_Dynamic_Description(). Empty if there are none.
+	CSG_String              Get_Resources_Description(void);
+
 	// adds "resources" to the model parameters: { "<id>": { "url", "sha256" } }
 	// for each resource of the model description, read with resource() in Python
 	void                    Add_Resources_JSON      (CSG_MetaData &Params);

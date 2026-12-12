@@ -67,7 +67,8 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 	// references and classes (official Dynamic World palette) from dw.json
 	Set_Model_Info(DW_JSON);
 
-	Add_Dynamic_Description(Get_Classes_Description());
+	Add_Dynamic_Description(Get_Classes_Description  ());
+	Add_Dynamic_Description(Get_Resources_Description());
 
 	//-----------------------------------------------------
 	CSG_String Names[9] =

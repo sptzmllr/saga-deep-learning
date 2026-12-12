@@ -33,6 +33,7 @@
 	"resources": [
 		{
 			"id"      : "code",
+			"name"    : "Model code",
 			"kind"    : "code",
 			"source"  : "github",
 			"repo"    : "calebrob6/dynamic_world_pytorch",
@@ -44,6 +45,7 @@
 		},
 		{
 			"id"      : "weights",
+			"name"    : "Weights",
 			"kind"    : "weights",
 			"source"  : "github",
 			"repo"    : "calebrob6/dynamic_world_pytorch",
