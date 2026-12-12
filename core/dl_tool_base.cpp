@@ -577,6 +577,28 @@ CSG_String CDL_Tool_Base::Get_Resources_Description(void)
 }
 
 //---------------------------------------------------------
+CSG_Grid * CDL_Tool_Base::Get_On_System(CSG_Grid *pGrid, std::unique_ptr<CSG_Grid> &Resampled, TSG_Grid_Resampling Resampling)
+{
+	if( !pGrid || pGrid->Get_System() == Get_System() )
+	{
+		return( pGrid );
+	}
+
+	Process_Set_Text(CSG_String::Format("%s: %s", _TL("resampling"), pGrid->Get_Name()));
+
+	Resampled.reset(new CSG_Grid(Get_System(), SG_DATATYPE_Float));
+
+	if( !Resampled->Assign(pGrid, Resampling) )
+	{
+		Resampled.reset(); return( NULL );
+	}
+
+	Resampled->Set_Name(pGrid->Get_Name());
+
+	return( Resampled.get() );
+}
+
+//---------------------------------------------------------
 void CDL_Tool_Base::Add_Resources_JSON(CSG_MetaData &Params)
 {
 	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);

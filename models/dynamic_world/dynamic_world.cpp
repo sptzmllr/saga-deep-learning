@@ -25,6 +25,11 @@ static const SG_Char *DW_Bands[9] =   // in model order
 	SG_T("B2"), SG_T("B3"), SG_T("B4"), SG_T("B5"), SG_T("B6"), SG_T("B7"), SG_T("B8"), SG_T("B11"), SG_T("B12")
 };
 
+static bool DW_Is_20m(int i)   // B5, B6, B7, B11, B12
+{
+	return( i == 3 || i == 4 || i == 5 || i == 7 || i == 8 );
+}
+
 
 ///////////////////////////////////////////////////////////
 //                                                       //
@@ -45,7 +50,8 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 		"TensorFlow model.\n"
 		"\n"
 		"Input are the nine Sentinel-2 L1C (top of atmosphere) bands B2, B3, B4, B5, B6, B7, B8, B11 "
-		"and B12, all resampled to 10 m (bilinear). L2A (surface reflectance) data are not what the "
+		"and B12 as they come: the 10 m bands B2, B3, B4 and B8 define the grid system, the 20 m bands "
+		"are resampled to it (bilinear), as Dynamic World expects. L2A (surface reflectance) data are not what the "
 		"model was trained on. Since processing baseline 04.00 (25 January 2022) L1C products carry "
 		"an offset of 1000, set the offset to -1000 for such data unless they are harmonized already "
 		"(as e.g. in Earth Engine's COPERNICUS/S2_HARMONIZED).\n"
@@ -77,9 +83,17 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 		_TL("near infrared"), _TL("shortwave infrared 1"), _TL("shortwave infrared 2")
 	};
 
+	// 10 m bands on the tool's grid system, the 20 m bands on their own
+	// (choose the same system if all bands are on 10 m already)
+	Parameters.Add_Grid_System("", "SYSTEM_20M", _TL("20 m Bands"),
+		_TL("Grid system of the bands B5, B6, B7, B11 and B12. Bands not on the 10 m grid system are resampled to it (bilinear).")
+	);
+
 	for(int i=0; i<9; i++)
 	{
-		Parameters.Add_Grid("", DW_Bands[i], CSG_String::Format("%s (%s)", DW_Bands[i], Names[i].c_str()), _TL(""), PARAMETER_INPUT);
+		Parameters.Add_Grid(DW_Is_20m(i) ? "SYSTEM_20M" : "", DW_Bands[i],
+			CSG_String::Format("%s (%s)", DW_Bands[i], Names[i].c_str()), _TL(""), PARAMETER_INPUT
+		);
 	}
 
 	Parameters.Add_Grid("",
@@ -177,11 +191,18 @@ bool CDL_Dynamic_World::On_Execute(void)
 	}
 
 	//-----------------------------------------------------
-	std::vector<CSG_Grid *> Bands;
+	std::vector<CSG_Grid *> Bands; std::unique_ptr<CSG_Grid> Resampled[9];
 
 	for(int i=0; i<9; i++)
 	{
-		Bands.push_back(Parameters(DW_Bands[i])->asGrid());
+		CSG_Grid *pBand = Get_On_System(Parameters(DW_Bands[i])->asGrid(), Resampled[i]);
+
+		if( !pBand )
+		{
+			Error_Fmt("%s: %s", _TL("failed to resample band"), DW_Bands[i]); return( false );
+		}
+
+		Bands.push_back(pBand);
 	}
 
 	bool bProbs = Parameters("PROBS")->asBool();

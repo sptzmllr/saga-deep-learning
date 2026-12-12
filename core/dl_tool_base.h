@@ -23,6 +23,7 @@
 
 #include "dl_process.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,12 @@ protected:
 	bool                    Run_Model               (const char *Script, const std::vector<std::string> &Packages,
 	                                                 const std::vector<CSG_Grid *> &Bands, const CSG_MetaData &Params,
 	                                                 int nBands_Expected = -1, bool bScaled = false, bool bTorch = true);
+
+	// pGrid on the tool's grid system: pGrid itself if it is on it already,
+	// otherwise a resampled copy (Float) that Resampled then owns. Lets a tool
+	// take inputs of another resolution, e.g. the 20 m bands of Sentinel-2.
+	CSG_Grid *              Get_On_System           (CSG_Grid *pGrid, std::unique_ptr<CSG_Grid> &Resampled,
+	                                                 TSG_Grid_Resampling Resampling = GRID_RESAMPLING_Bilinear);
 
 	// grid system of the result: the tool's system, or a finer one with the
 	// same extent if the model returned a scaled result
