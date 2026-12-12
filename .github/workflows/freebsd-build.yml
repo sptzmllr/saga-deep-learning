@@ -1,0 +1,79 @@
+# .github/workflows/freebsd-build.yml
+#
+# Builds the tool library in a FreeBSD VM against the math/saga package
+# (headers and libsaga_api from the 'latest' package branch). The library
+# links against that package, so the archive only fits the FreeBSD release
+# and SAGA package version named in its file name.
+
+name: freebsd
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    name: FreeBSD ${{ matrix.release }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["14.3"]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build in FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: ${{ matrix.release }}
+          usesh: true
+          prepare: |
+            # 'latest' instead of 'quarterly' for a current SAGA
+            mkdir -p /usr/local/etc/pkg/repos
+            echo 'FreeBSD: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD.conf
+            pkg update -f
+            pkg install -y cmake saga
+          run: |
+            set -e
+            pkg query '%v' saga | sed 's/_.*//' > saga-version
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+            cmake --build build --parallel
+
+      #-----------------------------------------------------
+      # the library keeps its name (libdeep_learning.so), SAGA derives the
+      # library name from it, so the versions go into the archive name
+      - name: Package
+        env:
+          # release: the tag (v1, v2, ...), otherwise dev-<commit>
+          VERSION: ${{ github.event_name == 'release' && github.ref_name || format('dev-{0}', github.sha) }}
+        run: |
+          VERSION="$(echo "$VERSION" | cut -c1-11)"
+          SAGA_VERSION="$(cat saga-version)"
+          NAME="deep_learning-${VERSION}-saga${SAGA_VERSION}-freebsd${{ matrix.release }}-amd64"
+          mkdir "$NAME"
+          cp "$(find build -name 'libdeep_learning.so' | head -1)" LICENSE README.md "$NAME/"
+          tar czf "$NAME.tar.gz" "$NAME"
+          echo "ARCHIVE=$NAME" >> "$GITHUB_ENV"
+          echo "### FreeBSD ${{ matrix.release }}"       >> "$GITHUB_STEP_SUMMARY"
+          echo "SAGA ${SAGA_VERSION}: \`$NAME.tar.gz\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.tar.gz
+          if-no-files-found: error
+
+      - name: Attach archive to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "$ARCHIVE.tar.gz" --clobber --repo "${{ github.repository }}"
+
+permissions:
+  contents: write             # needed to attach files to releases
