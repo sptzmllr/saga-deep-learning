@@ -8,6 +8,8 @@
 //////////////////////////////////////////////////////////
 
 #include "dl_tool_base.h"
+
+#include <cstdlib>
 #include "dl_protocol_py.h"
 
 #include <cmath>
@@ -373,6 +375,148 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 	// explicitly UTF-8, the script reads the request as UTF-8 (e.g. file paths with umlauts)
 	return( Run_Model(Script, Packages, Bands, to_utf8(JSON), nBands_Expected, bScaled, bTorch) );
 }
+
+///////////////////////////////////////////////////////////
+//                                                       //
+//  Model description (models/<name>/<name>.json)        //
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+bool CDL_Tool_Base::Set_Model_Info(const char *JSON)
+{
+	m_Model_Info.Destroy();
+
+	if( !JSON || !m_Model_Info.from_JSON(from_utf8(JSON)) )
+	{
+		SG_UI_Msg_Add_Error(CSG_String::Format("%s: %s", Get_Name().c_str(), _TL("failed to parse the model description (JSON)")));
+
+		return( false );
+	}
+
+	_Add_Model_References();
+	_Add_Model_Classes   ();
+
+	return( true );
+}
+
+//---------------------------------------------------------
+// kind "paper"  : authors, year, title, where, and doi or url (+ text)
+// kind "website": url, text
+// Link text of a DOI is "doi:<doi>".
+void CDL_Tool_Base::_Add_Model_References(void)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "references", Items);
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pRef = Items[i];
+
+		CSG_String Kind = _Get_Content(pRef, "kind");
+		CSG_String Link = _Get_Content(pRef, "url" );
+		CSG_String Text = _Get_Content(pRef, "text");
+
+		if( Kind.Cmp("paper") == 0 )
+		{
+			CSG_String DOI = _Get_Content(pRef, "doi");
+
+			if( !DOI.is_Empty() )
+			{
+				Link = "https://doi.org/" + DOI;
+				Text = "doi:" + DOI;
+			}
+
+			Add_Reference(
+				_Get_Content(pRef, "authors"), _Get_Content(pRef, "year"),
+				_Get_Content(pRef, "title"  ), _Get_Content(pRef, "where"),
+				Link.is_Empty() ? NULL : Link.c_str(), Text.is_Empty() ? NULL : Text.c_str()
+			);
+		}
+		else if( !Link.is_Empty() )   // "website" and anything unknown with a link
+		{
+			Add_Reference(Link, Text.is_Empty() ? NULL : Text.c_str());
+		}
+	}
+}
+
+//---------------------------------------------------------
+// classes: { "nodata": n, "items": [ { "value", "name", "color", "nodata": true/false } ] }
+void CDL_Tool_Base::_Add_Model_Classes(void)
+{
+	const CSG_MetaData *pClasses = m_Model_Info.Get_Child("classes");
+
+	std::vector<const CSG_MetaData *> Items; _Get_Items(pClasses, "items", Items);
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		const CSG_MetaData *pClass = Items[i];
+
+		Add_Classification_Class(
+			_Get_Content(pClass, "value").asInt(),
+			SG_Translate(_Get_Content(pClass, "name")),
+			Get_Color(_Get_Content(pClass, "color")),
+			_Get_Content(pClass, "nodata").Cmp("true") == 0
+		);
+	}
+}
+
+//---------------------------------------------------------
+// Array items of pParent's child Key. Works for both ways an array of
+// objects may be stored: as children of the array node, or as repeated
+// children named Key.
+void CDL_Tool_Base::_Get_Items(const CSG_MetaData *pParent, const CSG_String &Key, std::vector<const CSG_MetaData *> &Items)
+{
+	if( !pParent ) { return; }
+
+	for(int i=0; i<pParent->Get_Children_Count(); i++)
+	{
+		const CSG_MetaData *pChild = pParent->Get_Child(i);
+
+		if( pChild->Get_Name().Cmp(Key) == 0 )
+		{
+			if( pChild->Get_Children_Count() > 0 && pChild->Get_Child(0)->Get_Children_Count() > 0 )
+			{
+				for(int j=0; j<pChild->Get_Children_Count(); j++)   // array node
+				{
+					Items.push_back(pChild->Get_Child(j));
+				}
+			}
+			else if( pChild->Get_Children_Count() > 0 )              // repeated key, object item
+			{
+				Items.push_back(pChild);
+			}
+		}
+	}
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::_Get_Content(const CSG_MetaData *pNode, const CSG_String &Key)
+{
+	const CSG_MetaData *pChild = pNode ? pNode->Get_Child(Key) : NULL;
+
+	if( !pChild || pChild->Cmp_Property("type", "null") )
+	{
+		return( "" );
+	}
+
+	return( pChild->Get_Content() );
+}
+
+//---------------------------------------------------------
+DWORD CDL_Tool_Base::Get_Color(const CSG_String &Hex, DWORD Default)
+{
+	CSG_String s(Hex); s.Trim(); s.Trim(true);
+
+	if( s.Length() == 7 && s[0] == '#' )
+	{
+		long rgb = std::strtol(s.Right(6).b_str(), NULL, 16);
+
+		return( SG_GET_RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) );
+	}
+
+	return( Default );
+}
+
 
 //---------------------------------------------------------
 void CDL_Tool_Base::Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData )

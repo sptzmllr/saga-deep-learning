@@ -9,6 +9,7 @@
 
 #include "dynamic_world.h"
 #include "dynamic_world_py.h"
+#include "dw_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -63,26 +64,8 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 		"Resources Institute."
 	));
 
-	Add_Reference("Brown, C.F., Brumby, S.P., Guzder-Williams, B., Birch, T., Hyde, S.B., Mazzariello, J., Czerwinski, W., Pasquarella, V.J., Haertel, R., Ilyushchenko, S., Schwehr, K., Weisse, M., Stolle, F., Hanson, C., Guinan, O., Moore, R., Tait, A.M.", "2022",
-		"Dynamic World, Near real-time global 10 m land use land cover mapping",
-		"Scientific Data, 9, 251.",
-		SG_T("https://doi.org/10.1038/s41597-022-01307-4"), SG_T("doi:10.1038/s41597-022-01307-4")
-	);
-
-	Add_Reference("https://github.com/google/dynamicworld"              , SG_T("Dynamic World model on GitHub"));
-	Add_Reference("https://github.com/calebrob6/dynamic_world_pytorch"  , SG_T("PyTorch port on GitHub"));
-	Add_Reference("https://dynamicworld.app"                           , SG_T("Dynamic World"));
-
-	// official Dynamic World palette
-	Add_Classification_Class(0, _TL("Water"             ), SG_GET_RGB(0x41, 0x9B, 0xDF));
-	Add_Classification_Class(1, _TL("Trees"             ), SG_GET_RGB(0x39, 0x7D, 0x49));
-	Add_Classification_Class(2, _TL("Grass"             ), SG_GET_RGB(0x88, 0xB0, 0x53));
-	Add_Classification_Class(3, _TL("Flooded vegetation"), SG_GET_RGB(0x7A, 0x87, 0xC6));
-	Add_Classification_Class(4, _TL("Crops"             ), SG_GET_RGB(0xE4, 0x96, 0x35));
-	Add_Classification_Class(5, _TL("Shrub and scrub"   ), SG_GET_RGB(0xDF, 0xC3, 0x5A));
-	Add_Classification_Class(6, _TL("Built area"        ), SG_GET_RGB(0xC4, 0x28, 0x1B));
-	Add_Classification_Class(7, _TL("Bare ground"       ), SG_GET_RGB(0xA5, 0x9B, 0x8F));
-	Add_Classification_Class(8, _TL("Snow and ice"      ), SG_GET_RGB(0xB3, 0x9F, 0xE1));
+	// references and classes (official Dynamic World palette) from dw.json
+	Set_Model_Info(DW_JSON);
 
 	Add_Dynamic_Description(Get_Classes_Description());
 
