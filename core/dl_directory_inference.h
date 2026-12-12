@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 J. Spitzmueller
+
+//////////////////////////////////////////////////////////
+//                                                      //
+//  dl_directory_inference.h                            //
+//                                                      //
+//  SAGA tool: runs one of the model tools of this      //
+//  library on all scenes found in a directory.         //
+//                                                      //
+//////////////////////////////////////////////////////////
+
+#ifndef HEADER_INCLUDED__dl_directory_inference_H
+#define HEADER_INCLUDED__dl_directory_inference_H
+
+#include <saga_api/saga_api.h>
+
+#include <map>
+
+
+//---------------------------------------------------------
+class CDL_Directory_Inference : public CSG_Tool
+{
+public:
+	CDL_Directory_Inference(void);
+	virtual ~CDL_Directory_Inference(void);
+
+
+protected:
+
+	virtual bool            On_Before_Execution     (void);
+
+	virtual int             On_Parameter_Changed    (CSG_Parameters *pParameters, CSG_Parameter *pParameter);
+	virtual int             On_Parameters_Enable    (CSG_Parameters *pParameters, CSG_Parameter *pParameter);
+
+	virtual bool            On_Execute              (void);
+
+
+private:
+
+	CSG_Tool                *m_pTool;               // instance of the selected model tool
+
+	CSG_Strings             m_Inputs, m_Outputs;    // identifiers of its grid inputs and grid (list) outputs
+
+
+	CSG_Parameters *        _Get_Tool_Parameters    (void);
+
+	void                    _Fill_Tool_Choice       (void);
+	bool                    _Set_Tool               (const CSG_String &ID);
+	void                    _Del_Tool               (void);
+
+	void                    _Mirror_To_Tool         (CSG_Parameter *pParameter);
+	void                    _Mirror_From_Tool       (void);
+
+	static bool             _Match                  (const CSG_String &Name, const CSG_String &Pattern, CSG_String &Key);
+
+	bool                    _Find_Scenes            (std::map<CSG_String, std::map<CSG_String, CSG_String>> &Scenes);
+	bool                    _Run_Scene              (const CSG_String &Key, const std::map<CSG_String, CSG_String> &Files);
+
+	CSG_Grid *              _Get_Grid               (CSG_Data_Manager &Data, const CSG_String &File, int Band);
+	bool                    _Save                   (CSG_Grid *pGrid, const CSG_String &Key);
+
+};
+
+
+#endif // #ifndef HEADER_INCLUDED__dl_directory_inference_H
