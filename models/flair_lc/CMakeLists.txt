@@ -6,3 +6,4 @@ target_sources(${PROJECT_NAME} PRIVATE
 )
 
 dl_embed_file(${PROJECT_NAME} flair_lc.py FLAIR_Script)	# -> dl_flair_py.h
+dl_embed_file(${PROJECT_NAME} flair_lc.json FLAIR_JSON)	# -> flair_lc_json.h, model description

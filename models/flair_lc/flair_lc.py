@@ -15,10 +15,8 @@
 # that maps (N, C, T, T) to class scores (N, K, T, T)
 # can use it. Candidate for the shared protocol part.
 
-_FLAIR_MODELS = {   # Hugging Face repository, weights file
-    "rgbi": ("IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", "FLAIR-INC_rgbi_15cl_resnet34-unet_weights.pth"),
-    "rgb" : ("IGNF/FLAIR-INC_rgb_15cl_resnet34-unet" , "FLAIR-INC_rgb_15cl_resnet34-unet_weights.pth" ),
-}
+# weights: resources "rgbi" and "rgb" of flair_lc.json, pinned Hugging Face
+# revision, checked against their sha256 (resource())
 
 _FLAIR_MEANS = [105.08, 110.87, 101.82, 106.38]   # R, G, B, NIR (model cards)
 _FLAIR_STDS  = [ 52.17,  45.38,  44.00,  39.69]
@@ -85,8 +83,7 @@ def predict(data, params):
     import numpy as np
 
     nbands, nrows, ncols = data.shape
-    variant = params.get("model", "rgbi")
-    repo, filename = _FLAIR_MODELS[variant]
+    variant = params.get("model") or "rgbi"
 
     valid = ~np.isnan(data).any(axis=0)
     if not valid.any():
@@ -96,9 +93,10 @@ def predict(data, params):
     log("loading FLAIR %s (the first run downloads the model weights)" % variant.upper())
     import torch
     import segmentation_models_pytorch as smp
-    from huggingface_hub import hf_hub_download
 
-    state = _load_smp_state(hf_hub_download(repo, filename), torch)
+    weights = resource(params, variant)
+    filename = os.path.basename(weights)
+    state = _load_smp_state(weights, torch)
     nchannels = int(state["encoder.conv1.weight"].shape[1])
     nclasses = int(state["segmentation_head.0.weight"].shape[0])
     if nchannels != nbands:
