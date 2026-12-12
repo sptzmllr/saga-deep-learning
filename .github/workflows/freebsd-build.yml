@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ["14.3"]
+        release: ["14.4"]    # packages are built for the newest minor release
 
     steps:
       - uses: actions/checkout@v6
