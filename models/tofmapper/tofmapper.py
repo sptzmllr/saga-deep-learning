@@ -20,31 +20,20 @@
 # reflect padding, softmax, argmax. Classes:
 # 0 background, 1 forest, 2 patch, 3 linear, 4 tree.
 
-_TOF_URL     = "https://raw.githubusercontent.com/Moerizzy/TOFMapper/%s/geoseg/models/FTUNetFormer.py"
-_TOF_REF     = "main"   # TODO: pin to a commit once tested
+# model code: resource "code" of tofmapper.json (pinned commit, sha256)
 _TOF_CLASSES = ["Background", "Forest", "Patch", "Linear", "Tree"]
 _TOF_MEAN    = [0.485, 0.456, 0.406]   # albumentations Normalize() defaults
 _TOF_STD     = [0.229, 0.224, 0.225]
 
-def _tof_module(ref):
+def _tof_module(params):
     import hashlib
     import importlib.util
-    import urllib.request
 
-    path = os.environ.get("SAGA_DEEP_LEARNING_TOFMAPPER_SOURCE")
+    path = os.environ.get("SAGA_DEEP_LEARNING_TOFMAPPER_SOURCE")   # development override
     if path:
         log("model code from %s" % path)
     else:
-        path = _cache_dir("tofmapper", ref, "FTUNetFormer.py")
-        if not os.path.exists(path):
-            url = _TOF_URL % ref
-            log("downloading model code: %s" % url)
-            with urllib.request.urlopen(url, timeout=60) as response:
-                code = response.read()
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".part", "wb") as f:
-                f.write(code)
-            os.replace(path + ".part", path)
+        path = resource(params, "code")
 
     with open(path, "rb") as f:
         code = f.read()
@@ -166,7 +155,7 @@ def predict(data, params):
     log("loading FT-UNetFormer")
     import torch
 
-    module = _tof_module(params.get("ref") or _TOF_REF)
+    module = _tof_module(params)
     model = module.ft_unetformer(pretrained=False, num_classes=len(_TOF_CLASSES), decoder_channels=256)
     model.load_state_dict(_tof_state(_tof_checkpoint(weights, torch, bool(params.get("trusted"))), model), strict=True)
     model.eval()

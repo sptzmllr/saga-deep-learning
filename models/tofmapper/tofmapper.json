@@ -1,0 +1,64 @@
+{
+	"schema_version": 1,
+
+	"name"    : "TOFMapper",
+	"authors" : "M. Lucas, H. Ebrahimy, V. Barkov, R. Pecenka, K.-U. Kuehnberger, B. Waske, Osnabrueck University",
+	"homepage": "https://github.com/Moerizzy/TOFMapper",
+	"license" : "GPL-3.0-only",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Lucas, M., Ebrahimy, H., Barkov, V., Pecenka, R., Kuehnberger, K.-U., Waske, B.",
+			"year"   : "2026",
+			"title"  : "Mapping and classification of trees outside forests using deep learning",
+			"where"  : "Science of Remote Sensing, 14, 100510.",
+			"doi"    : "10.1016/j.srs.2026.100510"
+		},
+		{ "kind": "website", "url": "https://github.com/Moerizzy/TOFMapper", "text": "TOFMapper on GitHub" }
+	],
+
+	"requirements": [ "timm", "einops", "numpy" ],
+
+	"input": {
+		"bands"     : [ "red", "green", "blue" ],
+		"values"    : "8 bit",
+		"trained_on": "orthophotos of four agricultural landscapes in Germany"
+	},
+
+	"resources": [
+		{
+			"id"      : "code",
+			"name"    : "Model code (FT-UNetFormer)",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "Moerizzy/TOFMapper",
+			"revision": "b7a77a09fc8b37619d4a7834a987d6a218f1fab0",
+			"path"    : "geoseg/models/FTUNetFormer.py",
+			"sha256"  : "d1120f16611bd482032faf95ea7f1d969614e6123c4f916becbe90ec3d749baf",
+			"load"    : "exec",
+			"license" : "GPL-3.0-only"
+		},
+		{
+			"id"      : "weights",
+			"name"    : "Weights (FT-UNetFormer checkpoint)",
+			"kind"    : "weights",
+			"source"  : "user",
+			"url"     : "https://myshare.uni-osnabrueck.de/d/2360edfcd80a453895d5/",
+			"format"  : "pytorch lightning checkpoint",
+			"load"    : "weights_only",
+			"license" : "NOASSERTION"
+		}
+	],
+
+	"classes": {
+		"nodata": 255,
+		"items" : [
+			{ "value": 0, "name": "Background", "color": "#ffffff" },
+			{ "value": 1, "name": "Forest"    , "color": "#0000ff" },
+			{ "value": 2, "name": "Patch"     , "color": "#00ffff" },
+			{ "value": 3, "name": "Linear"    , "color": "#00ff00" },
+			{ "value": 4, "name": "Tree"      , "color": "#ffcc00" }
+		]
+	}
+}
