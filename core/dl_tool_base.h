@@ -100,9 +100,6 @@ protected:
 	bool                    Set_Model_Info          (const char *JSON);
 	const CSG_MetaData &    Get_Model_Info          (void) const { return( m_Model_Info ); }
 
-	// "#rrggbb" -> SAGA colour
-	static DWORD            Get_Color               (const CSG_String &Hex, DWORD Default = SG_COLOR_BLACK);
-
 	void Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData = false );
 	CSG_String 				Get_Classes_Description(void);
 	CSG_Table 				Get_Classes_LUT(void);

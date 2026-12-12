@@ -451,10 +451,12 @@ void CDL_Tool_Base::_Add_Model_Classes(void)
 	{
 		const CSG_MetaData *pClass = Items[i];
 
+		long Color; SG_Color_From_Text(_Get_Content(pClass, "color"), Color);
+		
 		Add_Classification_Class(
 			_Get_Content(pClass, "value").asInt(),
 			SG_Translate(_Get_Content(pClass, "name")),
-			Get_Color(_Get_Content(pClass, "color")),
+			Color,
 			_Get_Content(pClass, "nodata").Cmp("true") == 0
 		);
 	}
@@ -501,22 +503,6 @@ CSG_String CDL_Tool_Base::_Get_Content(const CSG_MetaData *pNode, const CSG_Stri
 
 	return( pChild->Get_Content() );
 }
-
-//---------------------------------------------------------
-DWORD CDL_Tool_Base::Get_Color(const CSG_String &Hex, DWORD Default)
-{
-	CSG_String s(Hex); s.Trim(); s.Trim(true);
-
-	if( s.Length() == 7 && s[0] == '#' )
-	{
-		long rgb = std::strtol(s.Right(6).b_str(), NULL, 16);
-
-		return( SG_GET_RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) );
-	}
-
-	return( Default );
-}
-
 
 //---------------------------------------------------------
 void CDL_Tool_Base::Add_Classification_Class( int Value, const CSG_String& Label, DWORD Color, bool bNoData )
