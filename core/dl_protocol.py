@@ -68,6 +68,50 @@ def _cache_dir(*parts):
         base = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "saga-deep-learning")
     return os.path.join(base, *parts)
 
+def resource(params, name):
+    # Local path of a file described in the tool's model JSON ("resources"),
+    # the tool passes url and sha256 in params["resources"][name]. Downloaded
+    # once, cached by checksum and verified on every use; a mismatch removes
+    # the cached file. Without a sha256 the file is used unverified.
+    import hashlib
+    import urllib.parse
+    import urllib.request
+
+    res = (params.get("resources") or {}).get(name)
+    if not res or not res.get("url"):
+        raise RuntimeError("resource '%s' is not described by the tool" % name)
+
+    url = res["url"]
+    sha256 = (res.get("sha256") or "").lower()
+    key = sha256[:16] or "url-" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:12]
+    path = _cache_dir("resources", key, os.path.basename(urllib.parse.urlparse(url).path) or name)
+
+    if not os.path.exists(path):
+        log("downloading %s" % url)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with urllib.request.urlopen(url, timeout=60) as response, open(path + ".part", "wb") as f:
+            while True:
+                chunk = response.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+        os.replace(path + ".part", path)
+
+    if not sha256:
+        log("warning: resource '%s' has no checksum, not verified" % name)
+        return path
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+
+    if digest.hexdigest() != sha256:
+        os.remove(path)   # the next run downloads again
+        raise RuntimeError("checksum mismatch for resource '%s' (%s): got %s, expected %s; the cached file was removed"
+            % (name, url, digest.hexdigest(), sha256))
+    return path
+
 def _heartbeat():
     # SAGA can only cancel when a frame arrives, so keep sending
     # the current progress while the model is busy

@@ -57,7 +57,7 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 		"The Python code is part of this tool. With 'uv' (recommended) a Python environment with "
 		"PyTorch is created automatically on the first run. The model code and weights (about 1 MB) "
 		"are downloaded from a fixed version of the PyTorch port on the first run and checked against "
-		"their checksums.\n"
+		"their checksums on every run.\n"
 		"\n"
 		"Licenses: Dynamic World model and PyTorch port Apache 2.0. "
 		"Dynamic World was produced by Google in partnership with National Geographic and the World "
@@ -194,6 +194,8 @@ bool CDL_Dynamic_World::On_Execute(void)
 	Add_JSON( Params, "margin"       , Parameters("MARGIN"    )->asInt()    );
 	Add_JSON( Params, "batch_size"   , Parameters("BATCH_SIZE")->asInt()    );
 	Add_JSON( Params, "probabilities", bProbs                               );
+
+	Add_Resources_JSON(Params);   // model code and weights (url, sha256) from dw.json
 
 	if( !Run_Model(DW_Script, DW_PACKAGES, Bands, Params, bProbs ? 11 : 2) )
 	{

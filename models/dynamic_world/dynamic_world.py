@@ -11,21 +11,15 @@
 # (github.com/calebrob6/dynamic_world_pytorch, Apache-2.0),
 # whose converted weights match the SavedModel within
 # float32 rounding. Model code (dynamic_world.py) and
-# weights are fetched from a pinned commit on the first
-# run, checked against their sha256 and cached.
+# weights are the resources "code" and "weights" of
+# dw.json: commit, url and sha256 come from there with
+# the parameters, see resource() in dl_protocol.py.
 #
 # Preprocessing as in Google's single_image_runner.ipynb:
 # Sentinel-2 L1C, bands B2 B3 B4 B5 B6 B7 B8 B11 B12 on
 # 10 m, reflectance x 10000, log(x * 0.005 + 1), per band
 # percentile scaling, sigmoid. Output: softmax over 9
 # classes, 0 water ... 8 snow and ice.
-
-_DW_URL   = "https://raw.githubusercontent.com/calebrob6/dynamic_world_pytorch/%s/%s"
-_DW_REF   = "626dc9114145f31534c5d6cebd28816f81c5e284"
-_DW_FILES = {   # path in the repository: sha256
-    "dynamic_world.py"        : "70dbb8107cfdcd672ee16aaba4bbb97b48f08f1a07970a6e6466104c3c0afaff",
-    "weights/dynamic_world.pt": "a70b3a60ceec1bd468dee75b94d30c511ecfbf19b31cd4a3c205c3dc2b8efb94",
-}
 
 _DW_CLASSES = ["Water", "Trees", "Grass", "Flooded vegetation", "Crops",
                "Shrub and scrub", "Built area", "Bare ground", "Snow and ice"]
@@ -42,36 +36,10 @@ _DW_NORM_PERCENTILES = [   # log space 30/70 percentiles, from single_image_runn
     [1.554812948247501 , 2.4140534947492487],
 ]
 
-def _dw_file(name):
-    # cached copy of a file of the pinned commit, verified on every use
-    import hashlib
-    import urllib.request
-
-    path = _cache_dir("dynamic_world", _DW_REF[:12], os.path.basename(name))
-
-    if not os.path.exists(path):
-        url = _DW_URL % (_DW_REF, name)
-        log("downloading %s" % url)
-        with urllib.request.urlopen(url, timeout=60) as response:
-            content = response.read()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".part", "wb") as f:
-            f.write(content)
-        os.replace(path + ".part", path)
-
-    with open(path, "rb") as f:
-        sha256 = hashlib.sha256(f.read()).hexdigest()
-
-    if sha256 != _DW_FILES[name]:
-        os.remove(path)   # next run downloads again
-        raise RuntimeError("checksum mismatch for %s (got %s, expected %s), the cached file was removed"
-            % (name, sha256, _DW_FILES[name]))
-    return path
-
-def _dw_model(torch):
+def _dw_model(torch, params):
     import importlib.util
 
-    path = _dw_file("dynamic_world.py")
+    path = resource(params, "code")
     with open(path, "rb") as f:
         code = f.read()
 
@@ -79,7 +47,7 @@ def _dw_model(torch):
     exec(compile(code, path, "exec"), module.__dict__)
 
     model = module.DynamicWorld()
-    state = torch.load(_dw_file("weights/dynamic_world.pt"), map_location="cpu", weights_only=True)
+    state = torch.load(resource(params, "weights"), map_location="cpu", weights_only=True)
     model.load_state_dict(state, strict=True)
     model.eval()
     return model
@@ -141,10 +109,10 @@ def predict(data, params):
         raise RuntimeError("all input cells are NoData")
 
     #-----------------------------------------------------
-    log("loading Dynamic World (PyTorch port, %s)" % _DW_REF[:7])
+    log("loading Dynamic World (PyTorch port)")
     import torch
 
-    model = _dw_model(torch)
+    model = _dw_model(torch, params)
 
     device = params.get("device")
     if not device:

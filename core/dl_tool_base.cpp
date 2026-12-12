@@ -451,7 +451,7 @@ void CDL_Tool_Base::_Add_Model_Classes(void)
 	{
 		const CSG_MetaData *pClass = Items[i];
 
-		long Color; SG_Color_From_Text(_Get_Content(pClass, "color"), Color);
+		long Color = SG_COLOR_BLACK; SG_Color_From_Text(_Get_Content(pClass, "color"), Color);
 		
 		Add_Classification_Class(
 			_Get_Content(pClass, "value").asInt(),
@@ -460,6 +460,58 @@ void CDL_Tool_Base::_Add_Model_Classes(void)
 			_Get_Content(pClass, "nodata").Cmp("true") == 0
 		);
 	}
+}
+
+//---------------------------------------------------------
+void CDL_Tool_Base::Add_Resources_JSON(CSG_MetaData &Params)
+{
+	std::vector<const CSG_MetaData *> Items; _Get_Items(&m_Model_Info, "resources", Items);
+
+	CSG_MetaData *pResources = NULL;
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		CSG_String ID = _Get_Content(Items[i], "id"), URL = Get_Resource_URL(Items[i]);
+
+		if( !ID.is_Empty() && !URL.is_Empty() )
+		{
+			if( !pResources )
+			{
+				pResources = Params.Add_Child("resources");   // object, created only when it gets children
+			}
+
+			CSG_MetaData *pResource = pResources->Add_Child(ID);
+
+			Add_JSON(*pResource, "url"   , URL);
+			Add_JSON(*pResource, "sha256", _Get_Content(Items[i], "sha256"));   // empty -> null
+		}
+	}
+
+	if( !pResources )
+	{
+		Add_JSON(Params, "resources", "");   // null
+	}
+}
+
+//---------------------------------------------------------
+CSG_String CDL_Tool_Base::Get_Resource_URL(const CSG_MetaData *pResource)
+{
+	CSG_String Source   = _Get_Content(pResource, "source"  );
+	CSG_String Repo     = _Get_Content(pResource, "repo"    );
+	CSG_String Revision = _Get_Content(pResource, "revision");
+	CSG_String Path     = _Get_Content(pResource, "path"    );
+
+	if( Source.Cmp("github") == 0 && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty() )
+	{
+		return( "https://raw.githubusercontent.com/" + Repo + "/" + Revision + "/" + Path );
+	}
+
+	if( Source.Cmp("huggingface") == 0 && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty() )
+	{
+		return( "https://huggingface.co/" + Repo + "/resolve/" + Revision + "/" + Path );
+	}
+
+	return( _Get_Content(pResource, "url") );
 }
 
 //---------------------------------------------------------
@@ -532,7 +584,7 @@ CSG_String CDL_Tool_Base::Get_Classes_Description(void)
 		return( "" );
 	}
 
-	CSG_String HTML = CSG_String::Format("\n<table border=\"1\" width=\"100%%\"><tr><th>%s</th><th>%s</th><th>%s</th></tr>", _TL("Class"), _TL("Value"), _TL("Color"));
+	CSG_String HTML = CSG_String::Format("\n<h4>%s</h4><table border=\"1\" width=\"100%%\"><tr><th>%s</th><th>%s</th><th>%s</th></tr>", _TL("Classes"), _TL("Class"), _TL("Value"), _TL("Color"));
 
 	for( int i=0; i<m_Classes.Get_Count(); i++ )
 	{
