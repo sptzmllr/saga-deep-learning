@@ -1,0 +1,83 @@
+{
+	"schema_version": 1,
+
+	"name"    : "FLAIR",
+	"authors" : "IGN, French National Institute of Geographic and Forest Information",
+	"homepage": "https://github.com/IGNF/FLAIR-1",
+	"license" : "etalab-2.0",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Garioud, A., Gonthier, N., Landrieu, L., De Wit, A., Valette, M., Poupee, M., Giordano, S., Wattrelos, B.",
+			"year"   : "2023",
+			"title"  : "FLAIR: a Country-Scale Land Cover Semantic Segmentation Dataset From Multi-Source Optical Imagery",
+			"where"  : "Advances in Neural Information Processing Systems (NeurIPS) 2023.",
+			"doi"    : "10.48550/arXiv.2310.13336"
+		},
+		{ "kind": "website", "url": "https://github.com/IGNF/FLAIR-1"                              , "text": "FLAIR-1 on GitHub" },
+		{ "kind": "website", "url": "https://huggingface.co/IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", "text": "Model card (RGBI)" },
+		{ "kind": "website", "url": "https://huggingface.co/IGNF/FLAIR-INC_rgb_15cl_resnet34-unet" , "text": "Model card (RGB)" }
+	],
+
+	"requirements": [ "segmentation-models-pytorch>=0.5" ],
+
+	"input": {
+		"bands"     : [ "red", "green", "blue", "near infrared (RGBI model)" ],
+		"resolution": "0.2 m",
+		"values"    : "8 bit",
+		"trained_on": "BD ORTHO, metropolitan France"
+	},
+
+	"resources": [
+		{
+			"id"      : "rgbi",
+			"name"    : "Weights, RGBI model",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet",
+			"revision": "50bfd21eef547ce92fb630ac56345d2aae290b87",
+			"path"    : "FLAIR-INC_rgbi_15cl_resnet34-unet_weights.pth",
+			"sha256"  : "91465bf3e5307a31f3efb9f75ee15aebd02df0650dc8a7efcc64aece78a5fc51",
+			"size"    : "98 MB",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "etalab-2.0"
+		},
+		{
+			"id"      : "rgb",
+			"name"    : "Weights, RGB model",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "IGNF/FLAIR-INC_rgb_15cl_resnet34-unet",
+			"revision": "d8a81bc5bc46357677ba0569e83c4c68d3f78b89",
+			"path"    : "FLAIR-INC_rgb_15cl_resnet34-unet_weights.pth",
+			"sha256"  : "d0033871116361360fa6d2024cc4425a01858afdff1bef2ed1d35514cd48a015",
+			"size"    : "98 MB",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "etalab-2.0"
+		}
+	],
+
+	"classes": {
+		"nodata": 0,
+		"items" : [
+			{ "value":  1, "name": "Building"             , "color": "#db0e9a" },
+			{ "value":  2, "name": "Pervious surface"     , "color": "#938e7b" },
+			{ "value":  3, "name": "Impervious surface"   , "color": "#f80c00" },
+			{ "value":  4, "name": "Bare soil"            , "color": "#a97101" },
+			{ "value":  5, "name": "Water"                , "color": "#1553ae" },
+			{ "value":  6, "name": "Coniferous"           , "color": "#194a26" },
+			{ "value":  7, "name": "Deciduous"            , "color": "#46e483" },
+			{ "value":  8, "name": "Brushwood"            , "color": "#f3a60d" },
+			{ "value":  9, "name": "Vineyard"             , "color": "#660082" },
+			{ "value": 10, "name": "Herbaceous vegetation", "color": "#55ff00" },
+			{ "value": 11, "name": "Agricultural land"    , "color": "#fff30d" },
+			{ "value": 12, "name": "Plowed land"          , "color": "#e4df7c" },
+			{ "value": 13, "name": "Swimming pool"        , "color": "#3de6eb" },
+			{ "value": 14, "name": "Snow"                 , "color": "#ffffff" },
+			{ "value": 18, "name": "Greenhouse"           , "color": "#8ab3a0" }
+		]
+	}
+}

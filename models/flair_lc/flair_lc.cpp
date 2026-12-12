@@ -9,10 +9,10 @@
 
 #include "flair_lc.h"
 #include "flair_lc_py.h"
+#include "flair_lc_json.h"
 
 #include <cmath>
 
-#include "resources_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -21,7 +21,7 @@
 
 //---------------------------------------------------------
 // timm, torchvision and huggingface_hub come with segmentation-models-pytorch
-#define FLAIR_PACKAGES      { "segmentation-models-pytorch>=0.5", "huggingface_hub" }
+// packages, references, classes and resources: flair_lc.json
 
 
 ///////////////////////////////////////////////////////////
@@ -43,54 +43,22 @@ CDL_FLAIR::CDL_FLAIR(void)
 		"so other cell sizes than 0.2 m may give poor results, and other sensors or landscapes may "
 		"need domain adaptation.\n"
 		"\n"
-		"Classes: 1 building, 2 pervious surface, 3 impervious surface, 4 bare soil, 5 water, "
-		"6 coniferous, 7 deciduous, 8 brushwood, 9 vineyard, 10 herbaceous vegetation, "
-		"11 agricultural land, 12 plowed land, 13 swimming pool, 14 snow, 18 greenhouse.\n"
-		"\n"
 		"Input is expected as 8 bit values (0 to 255) like the orthophotos the models were trained on. "
 		"Other data can be stretched linearly from a given range to 0 to 255.\n"
 		"\n"
 		"The Python code is part of this tool. With 'uv' (recommended) a Python environment with "
 		"PyTorch and segmentation-models-pytorch is created automatically on the first run, the model "
-		"weights are downloaded from Hugging Face on the first run, too.\n"
+		"weights are downloaded from Hugging Face on the first run, too, and checked against their "
+		"checksums on every run.\n"
 		"\n"
-		"Licenses: FLAIR model weights Etalab 2.0, segmentation-models-pytorch MIT."
+		"Licenses: segmentation-models-pytorch (Python package) MIT."
 	));
 
-	Add_Reference("Garioud, A., Gonthier, N., Landrieu, L., De Wit, A., Valette, M., Poupee, M., Giordano, S., Wattrelos, B.", "2023",
-		"FLAIR: a Country-Scale Land Cover Semantic Segmentation Dataset From Multi-Source Optical Imagery",
-		"Advances in Neural Information Processing Systems (NeurIPS) 2023.",
-		SG_T("https://doi.org/10.48550/arXiv.2310.13336"), SG_T("DOI: 10.48550/arXiv.2310.13336")
-	);
+	Set_Model_Info(FLAIR_JSON);   // references, classes, resources
 
-	Add_Reference("https://github.com/IGNF/FLAIR-1"                              , SG_T("FLAIR-1 on GitHub"));
-	Add_Reference("https://huggingface.co/IGNF/FLAIR-INC_rgbi_15cl_resnet34-unet", SG_T("Model card (RGBI)"));
+	Add_Dynamic_Description(Get_Classes_Description  ());
+	Add_Dynamic_Description(Get_Resources_Description());
 
-	// FIXME This are the 12 class model classes. Find the color of the other classes 
-	Add_Classification_Class(  1, _TL("Building"				), SG_GET_RGB(219,  14, 154) );
-	Add_Classification_Class(  2, _TL("Pervious surface"		), SG_GET_RGB(147, 142, 123) );
-	Add_Classification_Class(  3, _TL("Impervious surface"		), SG_GET_RGB(248,  12,   0) );
-	Add_Classification_Class(  4, _TL("Bare soil"				), SG_GET_RGB(169, 113,   1) );
-	Add_Classification_Class(  5, _TL("Water"					), SG_GET_RGB( 21,  83, 174) );
-	Add_Classification_Class(  6, _TL("Coniferous"				), SG_GET_RGB( 25,  74,  38) );
-	Add_Classification_Class(  7, _TL("Deciduous"				), SG_GET_RGB( 70, 228, 131) );
-	Add_Classification_Class(  8, _TL("Brushwood"				), SG_GET_RGB(243, 166,  13) );
-	Add_Classification_Class(  9, _TL("Vineyard"				), SG_GET_RGB(102,   0, 130) );
-	Add_Classification_Class( 10, _TL("Herbaceous vegetation"	), SG_GET_RGB( 85, 255,   0) );
-	Add_Classification_Class( 11, _TL("Agricultural land"		), SG_GET_RGB(255, 243,  13) );
-	Add_Classification_Class( 12, _TL("Plowed land"				), SG_GET_RGB(228, 223, 124) );
-	Add_Classification_Class( 13, _TL("Other"					), SG_GET_RGB(  0,   0,   0) );
-
-
-	CSG_MetaData Test;
-	Test.from_JSON(DL_Resources_JSON);
-
-	//Add_Dynamic_Description( Test["FLAIR_LC"]["RGB_15"].Get_Content("license") );
-
-	
-
-	
-	Add_Dynamic_Description(Get_Classes_Description());
 	//-----------------------------------------------------
 	Parameters.Add_Grid("", "RED"  , _TL("Red"          ), _TL(""), PARAMETER_INPUT);
 	Parameters.Add_Grid("", "GREEN", _TL("Green"        ), _TL(""), PARAMETER_INPUT);
@@ -235,8 +203,10 @@ bool CDL_FLAIR::On_Execute(void)
 		Add_JSON( Params, "min", Parameters("RANGE")->asRange()->Get_Min() ); 
 		Add_JSON( Params, "max", Parameters("RANGE")->asRange()->Get_Max() );
 	}
-	
-	if( !Run_Model(FLAIR_Script, FLAIR_PACKAGES, Bands, Params, 2) )
+
+	Add_Resources_JSON(Params);   // weights (url, sha256) from flair_lc.json
+
+	if( !Run_Model(FLAIR_Script, Get_Requirements(), Bands, Params, 2) )
 	{
 		return( false );
 	}
