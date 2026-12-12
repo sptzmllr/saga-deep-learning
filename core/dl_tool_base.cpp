@@ -549,21 +549,31 @@ CSG_String CDL_Tool_Base::Get_Resources_Description(void)
 		// line 2: where it comes from
 		bool bGit = (Source.Cmp("github") == 0 || Source.Cmp("huggingface") == 0) && !Repo.is_Empty() && !Revision.is_Empty() && !Path.is_Empty();
 
+		// short: platform (linked to the repository at the revision) &rsaquo; file name (linked to the file)
 		if( bGit )
 		{
-			CSG_String Link = Source.Cmp("github") == 0
-				? "https://github.com/"      + Repo + "/blob/" + Revision + "/" + Path
-				: "https://huggingface.co/"  + Repo + "/blob/" + Revision + "/" + Path;
+			bool bGitHub = Source.Cmp("github") == 0;
 
-			HTML += "<br><a href=\"" + Link + "\">" + Repo + "/" + Path + "</a>";
+			CSG_String Base = bGitHub ? "https://github.com/" + Repo : "https://huggingface.co/" + Repo;
+
+			HTML += "<br><a href=\"" + Base + "/tree/" + Revision + "\">" + (bGitHub ? "GitHub" : "Hugging Face") + "</a>"
+			     +  " &rsaquo; <a href=\"" + Base + "/blob/" + Revision + "/" + Path + "\">" + Path.AfterLast('/') + "</a>";
 		}
 		else
 		{
 			CSG_String URL = Get_Resource_URL(pRes);
 
-			if( !URL.is_Empty() )
+			if( !URL.is_Empty() )   // host &rsaquo; file name
 			{
-				HTML += "<br><a href=\"" + URL + "\">" + URL + "</a>";
+				CSG_String Host = URL.AfterFirst('/').AfterFirst('/').BeforeFirst('/');
+				CSG_String File = URL.AfterLast('/');
+
+				HTML += "<br><a href=\"" + URL + "\">" + Host + "</a>";
+
+				if( !File.is_Empty() )
+				{
+					HTML += " &rsaquo; <a href=\"" + URL + "\">" + File + "</a>";
+				}
 			}
 			else if( Source.Cmp("user") == 0 )
 			{
