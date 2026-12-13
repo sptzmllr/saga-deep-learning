@@ -13,8 +13,7 @@
 			"year"   : "2025",
 			"title"  : "Delineate Anything: Resolution-Agnostic Field Boundary Delineation on Satellite Imagery",
 			"where"  : "arXiv:2504.02534.",
-			"url"    : "https://arxiv.org/abs/2504.02534",
-			"text"   : "arXiv"
+			"doi"    : "10.48550/arXiv.2504.02534"
 		},
 		{ "kind": "website", "url": "https://github.com/Lavreniuk/Delineate-Anything" , "text": "Delineate Anything on GitHub" },
 		{ "kind": "website", "url": "https://huggingface.co/MykolaL/DelineateAnything", "text": "Model weights on Hugging Face" }
