@@ -61,7 +61,7 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 	);
 
 	Parameters.Add_Parameters("TOOL",
-		"TOOL_PARAMETERS", _TL("Tool Parameters"),
+		"TOOL_PARAMETERS", _TL("Model Settings"),
 		_TL("Parameters of the selected tool, with file name patterns or band numbers for its input grids.")
 	);
 
@@ -174,6 +174,9 @@ void CDL_Directory_Inference::_Fill_Tool_Choice(void)
 			pChoice->Add_Item(pTool->Get_Name(), pTool->Get_ID());
 		}
 	}
+
+	pChoice->has_Changed();
+	pChoice->Set_Value(0);
 }
 
 
