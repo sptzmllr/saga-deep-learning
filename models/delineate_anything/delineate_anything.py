@@ -19,11 +19,8 @@
 # masks, simplification. Each field is taken from the
 # one tile whose core (inner half) holds its centroid.
 
-_DELANY_MODELS = {   # Hugging Face repository, file
-    "v2": ("MykolaL/DelineateAnything", "DelineateAnythingv2.pt"),
-    "v1": ("MykolaL/DelineateAnything", "DelineateAnything.pt"),
-    "s" : ("MykolaL/DelineateAnything", "DelineateAnything-S.pt"),
-}
+# weights: resources "v2", "v1" and "s" of delineate_anything.json, pinned
+# Hugging Face revision, checked against their sha256 (resource())
 
 _MODEL_SIZE = 512   # model input, cells
 
@@ -91,11 +88,11 @@ def predict(data, params):
     os.environ.setdefault("YOLO_VERBOSE", "False")
     import cv2
     import torch
-    from huggingface_hub import hf_hub_download
     from ultralytics import YOLO
 
-    repo, filename = _DELANY_MODELS[params.get("model", "v2")]
-    model = YOLO(hf_hub_download(repo, filename))
+    weights = resource(params, params.get("model") or "v2")
+    filename = os.path.basename(weights)
+    model = YOLO(weights)
 
     device = params.get("device")
     if not device:
