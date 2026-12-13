@@ -9,6 +9,9 @@
 
 #include "dl_tool_base.h"
 
+#include <cmath>
+#include <cstring>
+
 #include <cstdlib>
 #include "dl_protocol_py.h"
 
@@ -130,6 +133,10 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 	std::string Request = "{\"version\": 1, \"shape\": ["
 		+ std::to_string(nBands) + ", " + std::to_string(NY) + ", " + std::to_string(NX)
 		+ "], \"dtype\": \"float32\", \"cellsize\": " + to_JSON(Get_Cellsize())
+		// upper left corner of the upper left cell, SAGA's extent refers to cell centres
+		+ ", \"georef\": {\"x_min\": " + to_JSON(Get_XMin() - 0.5 * Get_Cellsize())
+		+ ", \"y_max\": " + to_JSON(Get_YMax() + 0.5 * Get_Cellsize())
+		+ ", \"cellsize\": " + to_JSON(Get_Cellsize()) + "}"
 		+ ", \"params\": " + (Params_JSON.empty() ? std::string("{}") : Params_JSON) + "}";
 
 	//-----------------------------------------------------
@@ -193,6 +200,11 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 		if( bSetup ) { bSetup = false; Process_Set_Text(Running); }
 
 		return( Set_Progress(Percent, 100.) );
+	};
+
+	Callbacks.Shapes   = [this](std::vector<char> &Bytes)
+	{
+		m_Shapes.push_back(std::vector<char>()); m_Shapes.back().swap(Bytes);
 	};
 
 	Callbacks.Idle     = [this](void)
@@ -299,7 +311,111 @@ void CDL_Tool_Base::Free_Result(void)
 
 	std::vector<char>().swap(m_Result);
 
+	m_Shapes.clear();
+
 	m_Scale = 1;
+}
+
+//---------------------------------------------------------
+// Payload of a 'V' frame (send_shapes() in dl_protocol.py), little endian:
+// uint32 header size, header JSON { "name", "type", "fields": [{ "name",
+// "type" }] }, then per record: uint32 WKB size, WKB, one value per field
+// (int: int64, double: float64, string: uint32 size + UTF-8).
+bool CDL_Tool_Base::Get_Result_Shapes(int Index, CSG_Shapes *pShapes)
+{
+	if( !pShapes || Index < 0 || Index >= Get_Result_Shapes_Count() )
+	{
+		return( false );
+	}
+
+	const std::vector<char> &B = m_Shapes[Index]; size_t Pos = 0;
+
+	auto Read = [&B, &Pos](void *p, size_t n) -> bool
+	{
+		if( Pos + n > B.size() ) { return( false ); }
+
+		if( n > 0 ) { memcpy(p, B.data() + Pos, n); } Pos += n; return( true );
+	};
+
+	uint32_t n = 0;
+
+	if( !Read(&n, 4) || Pos + n > B.size() )
+	{
+		return( false );
+	}
+
+	CSG_MetaData Header;
+
+	if( !Header.from_JSON(from_utf8(std::string(B.data() + Pos, n))) )
+	{
+		return( false );
+	}
+
+	Pos += n;
+
+	//-----------------------------------------------------
+	CSG_String Type = _Get_Content(&Header, "type");
+
+	pShapes->Create(
+		Type.Cmp("point") == 0 ? SHAPE_TYPE_Point :
+		Type.Cmp("line" ) == 0 ? SHAPE_TYPE_Line  : SHAPE_TYPE_Polygon,
+		_Get_Content(&Header, "name")
+	);
+
+	std::vector<const CSG_MetaData *> Fields; _Get_Items(&Header, "fields", Fields);
+
+	std::vector<char> Kinds;   // 'i', 'd', 's'
+
+	for(size_t i=0; i<Fields.size(); i++)
+	{
+		CSG_String Kind = _Get_Content(Fields[i], "type");
+
+		Kinds.push_back(Kind.Cmp("int") == 0 ? 'i' : Kind.Cmp("double") == 0 ? 'd' : 's');
+
+		pShapes->Add_Field(_Get_Content(Fields[i], "name"),
+			Kinds.back() == 'i' ? SG_DATATYPE_Long : Kinds.back() == 'd' ? SG_DATATYPE_Double : SG_DATATYPE_String
+		);
+	}
+
+	//-----------------------------------------------------
+	while( Pos < B.size() )
+	{
+		if( !Read(&n, 4) || Pos + n > B.size() )
+		{
+			return( false );
+		}
+
+		CSG_Bytes WKB((const BYTE *)B.data() + Pos, (int)n); Pos += n;
+
+		CSG_Shape *pShape = pShapes->Add_Shape();
+
+		if( !CSG_Shapes_OGIS_Converter::from_WKBinary(WKB, pShape) )
+		{
+			pShapes->Del_Shape(pShape); return( false );
+		}
+
+		for(size_t i=0; i<Kinds.size(); i++)
+		{
+			if( Kinds[i] == 'i' )
+			{
+				int64_t v; if( !Read(&v, 8) ) { return( false ); } pShape->Set_Value((int)i, (double)v);
+			}
+			else if( Kinds[i] == 'd' )
+			{
+				double  v; if( !Read(&v, 8) ) { return( false ); }
+
+				if( std::isnan(v) ) { pShape->Set_NoData((int)i); } else { pShape->Set_Value((int)i, v); }
+			}
+			else
+			{
+				uint32_t m; if( !Read(&m, 4) || Pos + m > B.size() ) { return( false ); }
+
+				pShape->Set_Value((int)i, from_utf8(std::string(B.data() + Pos, m))); Pos += m;
+			}
+		}
+	}
+
+	return( true );
 }
 
 //---------------------------------------------------------

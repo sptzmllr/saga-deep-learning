@@ -88,6 +88,11 @@ protected:
 
 	CSG_String              Get_Result_Name         (int Band, const CSG_String &Default);
 
+	// vector layers the model sent with send_shapes(), in the order sent;
+	// creates pShapes with the layer's name, fields and shapes (map coordinates)
+	int                     Get_Result_Shapes_Count (void)  const { return( (int)m_Shapes.size() ); }
+	bool                    Get_Result_Shapes       (int Index, CSG_Shapes *pShapes);
+
 	void                    Free_Result             (void);
 
 	static CSG_MetaData * Add_JSON(CSG_MetaData &P, const CSG_String &Key, const CSG_String &Value);  // leer -> null
@@ -136,6 +141,8 @@ protected:
 	SDL_Result_Header       m_Header;
 
 	std::vector<char>       m_Result;
+
+	std::vector<std::vector<char>> m_Shapes;        // 'V' frames
 
 	int                     m_Scale = 1;   // result cells per input cell along each axis
 

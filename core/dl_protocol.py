@@ -141,6 +141,57 @@ def _read_frame():
     head = _read_exact(9)
     return chr(head[0]), _read_exact(struct.unpack("<Q", bytes(head[1:]))[0])
 
+#-----------------------------------------------------
+# Vector results ('V' frames): a layer of shapes with attributes, sent from
+# within predict(). Geometries are WKB in map coordinates, see map_xy().
+
+def map_xy(params, col, row):
+    # map coordinates of a position in cells (col, row: 0, 0 is the upper left
+    # corner of the upper left cell, row 0 is north), from the request's georef
+    g = params.get("georef") or {}
+    if not g:
+        raise RuntimeError("the request has no georeference")
+    return g["x_min"] + col * g["cellsize"], g["y_max"] - row * g["cellsize"]
+
+def wkb_point(x, y):
+    return struct.pack("<BIdd", 1, 1, float(x), float(y))
+
+def wkb_polygon(*rings):
+    # rings: sequences of (x, y), closed automatically
+    out = [struct.pack("<BII", 1, 3, len(rings))]
+    for ring in rings:
+        ring = [(float(x), float(y)) for x, y in ring]
+        if ring[0] != ring[-1]:
+            ring.append(ring[0])
+        out.append(struct.pack("<I", len(ring)))
+        out.append(b"".join(struct.pack("<dd", x, y) for x, y in ring))
+    return b"".join(out)
+
+def wkb_box(x0, y0, x1, y1):
+    return wkb_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+def send_shapes(name, geometry, fields, records):
+    # geometry: "point", "line" or "polygon"
+    # fields  : [(name, "int" | "double" | "string"), ...]
+    # records : [(wkb, value, ...), ...] with one value per field
+    header = json.dumps({"name": name, "type": geometry,
+        "fields": [{"name": n, "type": t} for n, t in fields]}).encode("utf-8")
+    parts = [struct.pack("<I", len(header)), header]
+    for record in records:
+        wkb = record[0]
+        parts.append(struct.pack("<I", len(wkb)))
+        parts.append(wkb)
+        for (n, t), v in zip(fields, record[1:]):
+            if t == "int":
+                parts.append(struct.pack("<q", int(v)))
+            elif t == "double":
+                parts.append(struct.pack("<d", float("nan") if v is None else float(v)))
+            else:
+                b = str(v).encode("utf-8")
+                parts.append(struct.pack("<I", len(b)))
+                parts.append(b)
+    send("V", b"".join(parts))
+
 def run(predict):
     try:
         kind, raw = _read_frame()
@@ -150,6 +201,7 @@ def run(predict):
         nbands, nrows, ncols = request["shape"]
         params = dict(request.get("params") or {})
         params.setdefault("cellsize", request.get("cellsize"))
+        params.setdefault("georef", request.get("georef"))
 
         kind, raw = _read_frame()
         if kind != "D":
@@ -164,8 +216,16 @@ def run(predict):
         data = np.frombuffer(raw, dtype="<f4").reshape(nbands, nrows, ncols)
         del raw
 
-        out, names, nodata = predict(data, params)
+        result = predict(data, params)
         del data
+
+        if result is None:   # vector results only (send_shapes()), no raster
+            progress(100)
+            send("H", "shape 0 %d %d\ndtype float32\n" % (nrows, ncols))
+            send("D", b"")
+            return
+
+        out, names, nodata = result
 
         out = np.asarray(out)
         if out.ndim == 2:
