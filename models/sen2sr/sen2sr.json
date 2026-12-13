@@ -7,6 +7,14 @@
 	"license" : "CC0-1.0",
 
 	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Aybar, C., Contreras, J., Donike, S., Portalés-Julià, E., Mateo-García, G., & Gómez-Chova, L.",
+			"year"   : "2026",
+			"title"  : "A radiometrically and spatially consistent super-resolution framework for Sentinel-2.",
+			"where"  : "Remote Sensing of Environment, 334, 115222.",
+			"doi"    : "10.1016/j.rse.2025.115222"
+		},
 		{ "kind": "website", "url": "https://github.com/ESAOpenSR/sen2sr"         , "text": "SEN2SR on GitHub" },
 		{ "kind": "website", "url": "https://huggingface.co/tacofoundation/sen2sr", "text": "SEN2SR models on Hugging Face" }
 	],
