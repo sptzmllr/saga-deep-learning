@@ -52,15 +52,21 @@ private:
 
 	CSG_Strings             m_Inputs, m_Outputs;    // identifiers of its grid inputs and grid (list) outputs
 
+	bool                    m_bSingle;              // single band rasters, last seen value of INPUT_TYPE
 
-	CSG_Parameters *        _Get_Tool_Parameters    (void);
+
+	// The dialog works on a copy of the parameters: callbacks must change the
+	// set they get. Returns the TOOL_PARAMETERS set for the top level set or
+	// for the TOOL_PARAMETERS set itself, NULL otherwise.
+	static CSG_Parameters * _Get_Mirror             (CSG_Parameters *pParameters);
 
 	void                    _Fill_Tool_Choice       (void);
-	bool                    _Set_Tool               (const CSG_String &ID);
+	bool                    _Set_Tool               (const CSG_String &ID, CSG_Parameters *pMirror);
 	void                    _Del_Tool               (void);
 
 	void                    _Mirror_To_Tool         (CSG_Parameter *pParameter);
-	void                    _Mirror_From_Tool       (void);
+	void                    _Mirror_From_Tool       (CSG_Parameters *pMirror);
+	void                    _Enable_Files           (CSG_Parameters *pMirror);
 
 	static bool             _Match                  (const CSG_String &Name, const CSG_String &Pattern, CSG_String &Key);
 

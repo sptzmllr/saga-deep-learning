@@ -26,7 +26,7 @@
 //---------------------------------------------------------
 CDL_Directory_Inference::CDL_Directory_Inference(void)
 {
-	m_pTool = NULL;
+	m_pTool = NULL; m_bSingle = true;
 
 	Set_Name		(_TL("Directory Inference"));
 
@@ -127,9 +127,19 @@ CDL_Directory_Inference::~CDL_Directory_Inference(void)
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-CSG_Parameters * CDL_Directory_Inference::_Get_Tool_Parameters(void)
+CSG_Parameters * CDL_Directory_Inference::_Get_Mirror(CSG_Parameters *pParameters)
 {
-	return( Parameters("TOOL_PARAMETERS")->asParameters() );
+	if( !pParameters )
+	{
+		return( NULL );
+	}
+
+	if( pParameters->Get_Identifier().Cmp("TOOL_PARAMETERS") == 0 )
+	{
+		return( pParameters );
+	}
+
+	return( (*pParameters)("TOOL_PARAMETERS") ? (*pParameters)("TOOL_PARAMETERS")->asParameters() : NULL );
 }
 
 //---------------------------------------------------------
@@ -188,11 +198,11 @@ void CDL_Directory_Inference::_Del_Tool(void)
 // Creates an instance of the tool and mirrors its parameters into
 // TOOL_PARAMETERS: everything except grid systems, input grids (they get
 // a pattern and a band number) and output grids (they get a 'save' switch).
-bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID)
+bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pMirror)
 {
 	_Del_Tool();
 
-	CSG_Parameters *pMirror = _Get_Tool_Parameters(); pMirror->Del_Parameters();
+	pMirror->Del_Parameters();
 
 	if( ID.is_Empty() || !(m_pTool = SG_Get_Tool_Library_Manager().Create_Tool(Get_Library(), ID.asInt())) )
 	{
@@ -260,7 +270,7 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID)
 		);
 	}
 
-	_Mirror_From_Tool();
+	_Mirror_From_Tool(pMirror);
 
 	return( true );
 }
@@ -286,10 +296,8 @@ void CDL_Directory_Inference::_Mirror_To_Tool(CSG_Parameter *pParameter)
 
 //---------------------------------------------------------
 // values and enabled state back from the tool
-void CDL_Directory_Inference::_Mirror_From_Tool(void)
+void CDL_Directory_Inference::_Mirror_From_Tool(CSG_Parameters *pMirror)
 {
-	CSG_Parameters *pMirror = _Get_Tool_Parameters();
-
 	for(int i=0; m_pTool && i<pMirror->Get_Count(); i++)
 	{
 		CSG_Parameter *pCopy   = pMirror->Get_Parameter(i);
@@ -302,7 +310,22 @@ void CDL_Directory_Inference::_Mirror_From_Tool(void)
 		}
 	}
 
-	On_Parameters_Enable(&Parameters, Parameters("INPUT_TYPE"));   // patterns or band numbers
+	_Enable_Files(pMirror);
+}
+
+//---------------------------------------------------------
+// patterns or band numbers, only for the input grids the tool uses
+void CDL_Directory_Inference::_Enable_Files(CSG_Parameters *pMirror)
+{
+	for(int i=0; i<m_Inputs.Get_Count(); i++)
+	{
+		CSG_Parameter *pGrid = m_pTool ? (*m_pTool->Get_Parameters())(m_Inputs[i]) : NULL;
+
+		bool bUsed = pGrid && pGrid->is_Enabled();   // e.g. NIR only with the RGBI model
+
+		pMirror->Set_Enabled(m_Inputs[i] + "_PATTERN", bUsed &&  m_bSingle);
+		pMirror->Set_Enabled(m_Inputs[i] + "_BAND"   , bUsed && !m_bSingle);
+	}
 }
 
 
@@ -313,15 +336,17 @@ void CDL_Directory_Inference::_Mirror_From_Tool(void)
 //---------------------------------------------------------
 int CDL_Directory_Inference::On_Parameter_Changed(CSG_Parameters *pParameters, CSG_Parameter *pParameter)
 {
-	if( pParameter->Cmp_Identifier("TOOL") )
+	CSG_Parameters *pMirror = _Get_Mirror(pParameters);
+
+	if( pParameter->Cmp_Identifier("TOOL") && pMirror )
 	{
-		_Set_Tool(pParameter->asChoice()->Get_Data());
+		_Set_Tool(pParameter->asChoice()->Get_Data(), pMirror);
 	}
 
-	else if( pParameters == _Get_Tool_Parameters() && m_pTool )   // a mirrored parameter
+	else if( pMirror == pParameters && m_pTool )   // a mirrored parameter
 	{
 		_Mirror_To_Tool  (pParameter);
-		_Mirror_From_Tool();
+		_Mirror_From_Tool(pMirror);
 	}
 
 	return( CSG_Tool::On_Parameter_Changed(pParameters, pParameter) );
@@ -332,20 +357,15 @@ int CDL_Directory_Inference::On_Parameters_Enable(CSG_Parameters *pParameters, C
 {
 	if( pParameter->Cmp_Identifier("INPUT_TYPE") )
 	{
-		bool bSingle = pParameter->asInt() == 0;
+		m_bSingle = pParameter->asInt() == 0;
 
-		pParameters->Set_Enabled("PATTERN", !bSingle);
+		pParameters->Set_Enabled("PATTERN", !m_bSingle);
 
-		CSG_Parameters *pMirror = _Get_Tool_Parameters();
+		CSG_Parameters *pMirror = _Get_Mirror(pParameters);
 
-		for(int i=0; i<m_Inputs.Get_Count(); i++)
+		if( pMirror )
 		{
-			CSG_Parameter *pGrid = m_pTool ? (*m_pTool->Get_Parameters())(m_Inputs[i]) : NULL;
-
-			bool bUsed = pGrid && pGrid->is_Enabled();   // e.g. NIR only with the RGBI model
-
-			pMirror->Set_Enabled(m_Inputs[i] + "_PATTERN", bUsed &&  bSingle);
-			pMirror->Set_Enabled(m_Inputs[i] + "_BAND"   , bUsed && !bSingle);
+			_Enable_Files(pMirror);
 		}
 	}
 
@@ -400,7 +420,7 @@ bool CDL_Directory_Inference::_Find_Scenes(TDI_Scenes &Scenes)
 		return( false );
 	}
 
-	CSG_Parameters *pMirror = _Get_Tool_Parameters();
+	CSG_Parameters *pMirror = _Get_Mirror(&Parameters);
 
 	bool bSingle = Parameters("INPUT_TYPE")->asInt() == 0;
 
@@ -482,7 +502,7 @@ bool CDL_Directory_Inference::On_Execute(void)
 		Error_Set(_TL("no tool selected")); return( false );
 	}
 
-	CSG_Parameters *pMirror = _Get_Tool_Parameters();   // make sure the tool has the current values
+	CSG_Parameters *pMirror = _Get_Mirror(&Parameters);   // make sure the tool has the current values
 
 	for(int i=0; i<pMirror->Get_Count(); i++)
 	{
@@ -519,7 +539,7 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 {
 	CSG_Data_Manager Data;   // inputs and the tool's outputs of this scene, freed at the end
 
-	CSG_Parameters *pMirror = _Get_Tool_Parameters(), *pTool = m_pTool->Get_Parameters();
+	CSG_Parameters *pMirror = _Get_Mirror(&Parameters), *pTool = m_pTool->Get_Parameters();
 
 	bool bSingle = Parameters("INPUT_TYPE")->asInt() == 0;
 
