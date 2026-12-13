@@ -60,6 +60,12 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 		""
 	);
 
+	Parameters.Add_Parameters("TOOL",
+		"TOOL_PARAMETERS", _TL("Tool Parameters"),
+		_TL("Parameters of the selected tool, with file name patterns or band numbers for its input grids.")
+	);
+
+	//-----------------------------------------------------
 	Parameters.Add_Node("", "INPUT", _TL("Input"), _TL(""));
 
 	Parameters.Add_FilePath("INPUT",
@@ -107,11 +113,6 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 		"OUTPUT_EXT"    , _TL("Extension"),
 		_TL("'sg-grd-z' or 'sg-grd' for SAGA grids, 'tif' for GeoTIFF."),
 		"tif"
-	);
-
-	Parameters.Add_Parameters("",
-		"TOOL_PARAMETERS", _TL("Tool Parameters"),
-		_TL("Parameters of the selected tool, with file name patterns or band numbers for its input grids.")
 	);
 }
 
