@@ -1,0 +1,55 @@
+{
+	"schema_version": 1,
+
+	"name"    : "DeepForest",
+	"authors" : "B.G. Weinstein et al., Weecology lab, University of Florida",
+	"homepage": "https://github.com/weecology/DeepForest",
+	"license" : "MIT",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Weinstein, B.G., Marconi, S., Bohlman, S., Zare, A., White, E.",
+			"year"   : "2019",
+			"title"  : "Individual Tree-Crown Detection in RGB Imagery Using Semi-Supervised Deep Learning Neural Networks",
+			"where"  : "Remote Sensing, 11(11), 1309.",
+			"doi"    : "10.3390/rs11111309"
+		},
+		{
+			"kind"   : "paper",
+			"authors": "Weinstein, B.G., Marconi, S., Aubry-Kientz, M., Vincent, G., Senyondo, H., White, E.P.",
+			"year"   : "2020",
+			"title"  : "DeepForest: A Python package for RGB deep learning tree crown delineation",
+			"where"  : "Methods in Ecology and Evolution, 11, 1743-1751.",
+			"doi"    : "10.1111/2041-210X.13472"
+		},
+		{ "kind": "website", "url": "https://github.com/weecology/DeepForest"            , "text": "DeepForest on GitHub" },
+		{ "kind": "website", "url": "https://deepforest.readthedocs.io"                  , "text": "DeepForest Documentation" },
+		{ "kind": "website", "url": "https://huggingface.co/weecology/deepforest-tree"   , "text": "Tree model on Hugging Face" }
+	],
+
+	"requirements": [ "torchvision", "safetensors", "numpy" ],
+
+	"input": {
+		"bands"     : [ "red", "green", "blue" ],
+		"resolution": "about 10 cm (aerial or drone imagery)",
+		"values"    : "8 bit"
+	},
+
+	"resources": [
+		{
+			"id"      : "weights",
+			"name"    : "Weights, tree model (RetinaNet)",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "weecology/deepforest-tree",
+			"revision": "cc21436bc5d572dde8ff5f93c1e71a32f563cace",
+			"path"    : "model.safetensors",
+			"sha256"  : "d37a7af0b5ba2754282a80d41b4c7b66e8c7149234df5bf3f41bdaf57d329fc8",
+			"size"    : "129 MB",
+			"format"  : "safetensors",
+			"load"    : "weights_only",
+			"license" : "MIT"
+		}
+	]
+}
