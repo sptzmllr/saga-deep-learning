@@ -9,6 +9,7 @@
 
 #include "tofmapper.h"
 #include "tofmapper_py.h"
+#include "tofmapper_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -17,7 +18,7 @@
 
 //---------------------------------------------------------
 // what FTUNetFormer.py imports, numpy also for the inference
-#define TOF_PACKAGES        { "timm", "einops", "numpy" }
+// packages, references, classes and resources: tofmapper.json
 
 
 ///////////////////////////////////////////////////////////
@@ -36,8 +37,6 @@ CDL_TOFMapper::CDL_TOFMapper(void)
 		"model of TOFMapper (Osnabrueck University), trained on orthophotos of four agricultural "
 		"landscapes in Germany.\n"
 		"\n"
-		"Classes: 0 background, 1 forest, 2 patch, 3 linear, 4 tree.\n"
-		"\n"
 		"Model weights: download the trained FT-UNetFormer checkpoint (.ckpt) from the link given in "
 		"the TOFMapper README and select it here. Lightning checkpoints may not open with the safe "
 		"loader, then enable 'Trust Checkpoint' for a file from a source you trust.\n"
@@ -46,20 +45,18 @@ CDL_TOFMapper::CDL_TOFMapper(void)
 		"can be stretched linearly from a given range to 0 to 255.\n"
 		"\n"
 		"The model architecture is not part of SAGA: on the first run the tool downloads "
-		"geoseg/models/FTUNetFormer.py from the TOFMapper repository (GPL-3.0) and caches it. "
+		"geoseg/models/FTUNetFormer.py from a fixed commit of the TOFMapper repository, checks it "
+		"against its checksum and caches it. "
 		"With 'uv' (recommended) a Python environment with PyTorch, timm and einops is created "
 		"automatically on the first run.\n"
 		"\n"
-		"Licenses: TOFMapper code GPL-3.0, model weights not stated yet."
+		"Licenses: timm (Python package) Apache 2.0, einops (Python package) MIT."
 	));
 
-	Add_Reference("Lucas, M., Ebrahimy, H., Barkov, V., Pecenka, R., Kuehnberger, K.-U., Waske, B.", "2026",
-		"Mapping and classification of trees outside forests using deep learning",
-		"Science of Remote Sensing, 14, 100510.",
-		SG_T("https://doi.org/10.1016/j.srs.2026.100510"), SG_T("doi:10.1016/j.srs.2026.100510")
-	);
+	Set_Model_Info(TOF_JSON);   // references, classes, resources
 
-	Add_Reference("https://github.com/Moerizzy/TOFMapper", SG_T("TOFMapper on GitHub"));
+	Add_Dynamic_Description(Get_Classes_Description  ());
+	Add_Dynamic_Description(Get_Resources_Description());
 
 	//-----------------------------------------------------
 	Parameters.Add_Grid("", "RED"  , _TL("Red"  ), _TL(""), PARAMETER_INPUT);
@@ -189,7 +186,9 @@ bool CDL_TOFMapper::On_Execute(void)
 		Add_JSON( Params, "max", "" );
 	}
 
-	if( !Run_Model(TOFMapper_Script, TOF_PACKAGES, Bands, Params, 2) )
+	Add_Resources_JSON(Params);   // model code (url, sha256) from tofmapper.json
+
+	if( !Run_Model(TOFMapper_Script, Get_Requirements(), Bands, Params, 2) )
 	{
 		return( false );
 	}
@@ -224,7 +223,7 @@ bool CDL_TOFMapper::On_Execute(void)
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-// colours of TOFMapper's PALETTE (geoseg/datasets/tof_dataset.py)
+// classes and colours (TOFMapper's PALETTE, geoseg/datasets/tof_dataset.py) from tofmapper.json
 void CDL_TOFMapper::_Set_Classes_LUT(CSG_Grid *pClasses)
 {
 	CSG_Parameter *pLUT = DataObject_Get_Parameter(pClasses, "LUT");
@@ -234,26 +233,13 @@ void CDL_TOFMapper::_Set_Classes_LUT(CSG_Grid *pClasses)
 		return;
 	}
 
-	struct { int Value; CSG_String Name; long Color; } Classes[5] =
-	{
-		{ 0, _TL("Background"), SG_GET_RGB(255, 255, 255) },
-		{ 1, _TL("Forest"    ), SG_GET_RGB(  0,   0, 255) },
-		{ 2, _TL("Patch"     ), SG_GET_RGB(  0, 255, 255) },
-		{ 3, _TL("Linear"    ), SG_GET_RGB(  0, 255,   0) },
-		{ 4, _TL("Tree"      ), SG_GET_RGB(255, 204,   0) }
-	};
+	CSG_Table Classes = Get_Classes_LUT();   // from tofmapper.json
 
 	CSG_Table &LUT = *pLUT->asTable(); LUT.Del_Records();
 
-	for(int i=0; i<5; i++)
+	for(int i=0; i<(int)Classes.Get_Count(); i++)
 	{
-		CSG_Table_Record &Class = *LUT.Add_Record();
-
-		Class.Set_Value(0, Classes[i].Color);   // color
-		Class.Set_Value(1, Classes[i].Name );   // name
-		Class.Set_Value(2, ""              );   // description
-		Class.Set_Value(3, Classes[i].Value);   // minimum
-		Class.Set_Value(4, Classes[i].Value);   // maximum
+		LUT.Add_Record(Classes.Get_Record(i));
 	}
 
 	DataObject_Set_Parameter(pClasses, pLUT);
