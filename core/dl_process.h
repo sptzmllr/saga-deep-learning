@@ -147,6 +147,10 @@ struct SDL_Callbacks
 	// 'P' frames from the model, percent. Return false to cancel.
 	std::function<bool(double)>                      Progress;
 
+	// 'V' frames from the model: a vector layer (see send_shapes() in
+	// dl_protocol.py), raw payload
+	std::function<void(std::vector<char> &)>         Shapes;
+
 	// stderr lines before the model's first frame, i.e. uv preparing the
 	// environment. Percent of downloaded bytes, -1 if the line has none.
 	std::function<void(const std::string &, double)> Setup;

@@ -735,7 +735,7 @@ bool SDL_Result_Header::Parse(const std::string &Text, std::string &Error)
 		Error = "unsupported result data type \"" + Type + "\""; return( false );
 	}
 
-	if( nBands < 1 || nRows < 1 || nCols < 1 )
+	if( nBands < 0 || nRows < 1 || nCols < 1 )   // no bands: vector results only
 	{
 		Error = "invalid result shape"; return( false );
 	}
@@ -906,6 +906,14 @@ bool DL_Run_Model(
 		case 'E':
 			Process.Read_Text(Size, Model_Error); bStop = true;
 			break;
+
+		case 'V': {
+			std::vector<char> Bytes((size_t)Size);
+
+			if( !Process.Read(Bytes.data(), (size_t)Size) ) { bStop = true; break; }
+
+			if( Callbacks.Shapes ) { Callbacks.Shapes(Bytes); }
+			break; }
 
 		case 'H':
 			if( !Process.Read_Text(Size, Text) || !Header.Parse(Text, Error) ) { bStop = true; }
