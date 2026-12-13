@@ -61,12 +61,12 @@ private:
 	static CSG_Parameters * _Get_Mirror             (CSG_Parameters *pParameters);
 
 	void                    _Fill_Tool_Choice       (void);
-	bool                    _Set_Tool               (const CSG_String &ID, CSG_Parameters *pMirror);
+	bool                    _Set_Tool               (const CSG_String &ID, CSG_Parameters *pParameters);
 	void                    _Del_Tool               (void);
 
 	void                    _Mirror_To_Tool         (CSG_Parameter *pParameter);
 	void                    _Mirror_From_Tool       (CSG_Parameters *pMirror);
-	void                    _Enable_Files           (CSG_Parameters *pMirror);
+	void                    _Enable_Files           (CSG_Parameters *pParameters);
 
 	static bool             _Match                  (const CSG_String &Name, const CSG_String &Pattern, CSG_String &Key);
 
@@ -74,6 +74,7 @@ private:
 	bool                    _Run_Scene              (const CSG_String &Key, const TDI_Files &Files);
 
 	CSG_Grid *              _Get_Grid               (CSG_Data_Manager &Data, const CSG_String &File, int Band);
+	bool                    _Save_Output            (const CSG_String &ID);
 	bool                    _Save                   (CSG_Grid *pGrid, const CSG_String &Key);
 
 };
