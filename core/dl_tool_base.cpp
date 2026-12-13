@@ -70,6 +70,7 @@ void CDL_Tool_Base::Add_Python_Parameters(bool bDevice)
 		pDevice->Add_Item(_TL("CPU"			 ), "cpu" );
 		pDevice->Add_Item(_TL("CUDA (NVIDIA)"), "cuda");
 		pDevice->Add_Item(_TL("MPS (Apple)"	 ), "mps" );
+		pDevice->Set_Value(0);
 				
 				
 	}
