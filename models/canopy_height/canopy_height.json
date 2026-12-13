@@ -70,6 +70,7 @@
 			"kind"    : "weights",
 			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/compressed_SSLhuge.pth",
 			"size"    : "748 MB",
+			"sha256"  : "f14541fc8695c7f2941b04ccf0608f7929897435ba2b08bab22b8872e345f045",
 			"format"  : "quantized pytorch state dict",
 			"load"    : "weights_only",
 			"license" : "Apache-2.0"
@@ -80,6 +81,7 @@
 			"kind"    : "weights",
 			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/compressed_SSLhuge_aerial.pth",
 			"size"    : "748 MB",
+			"sha256"  : "719755d0085fc84c2e4f48498dcdd6c0d21d016fa854730cb38be8b6bb0233d0",
 			"format"  : "quantized pytorch state dict",
 			"load"    : "weights_only",
 			"license" : "Apache-2.0"
@@ -90,6 +92,7 @@
 			"kind"    : "weights",
 			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/SSLhuge_satellite.pth",
 			"size"    : "2.9 GB",
+			"sha256"  : "579f67ed66a628218d0b69509b57641c7e3c57a76529070c401b237b61d37b32",
 			"format"  : "pytorch checkpoint",
 			"load"    : "weights_only",
 			"license" : "Apache-2.0"
@@ -101,6 +104,7 @@
 			"url"     : "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/models/saved_checkpoints/aerial_normalization_quantiles_predictor.ckpt",
 			"size"    : "9 MB",
 			"format"  : "pytorch lightning checkpoint",
+			"sha256"  : "524f1c7d0da44547e9c29ce7bed841c000e72c6c754bb973f3fc304e91438551",
 			"load"    : "weights_only",
 			"license" : "Apache-2.0"
 		}
