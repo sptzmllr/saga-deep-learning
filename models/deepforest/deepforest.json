@@ -20,7 +20,7 @@
 			"authors": "Weinstein, B.G., Marconi, S., Aubry-Kientz, M., Vincent, G., Senyondo, H., White, E.P.",
 			"year"   : "2020",
 			"title"  : "DeepForest: A Python package for RGB deep learning tree crown delineation",
-			"where"  : "Methods in Ecology and Evolution, 11, 1743-1751.",
+			"where"  : "Methods in Ecology and Evolution, 11(12), 1743-1751.",
 			"doi"    : "10.1111/2041-210X.13472"
 		},
 		{ "kind": "website", "url": "https://github.com/weecology/DeepForest"            , "text": "DeepForest on GitHub" },
