@@ -9,6 +9,7 @@
 
 #include "sen2sr.h"
 #include "sen2sr_py.h"
+#include "sen2sr_json.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -18,7 +19,7 @@
 //---------------------------------------------------------
 // The models' load.py (downloaded with the weights and executed by mlstac)
 // imports matplotlib for its display function, which we never call.
-#define SEN2SR_PACKAGES     { "sen2sr", "mlstac", "safetensors", "matplotlib" }
+// packages, references and resources: sen2sr.json
 
 //---------------------------------------------------------
 // all bands in Sentinel-2 order. SG_Char, not char: they go into
@@ -66,13 +67,15 @@ CDL_SEN2SR::CDL_SEN2SR(void)
 		"\n"
 		"The Python code is part of this tool. With 'uv' (recommended) a Python environment with "
 		"PyTorch, sen2sr and mlstac is created automatically on the first run, the model is "
-		"downloaded from Hugging Face on the first run, too.\n"
+		"downloaded from Hugging Face on the first run, too. mlstac also downloads and runs the "
+		"model's own loading code.\n"
 		"\n"
-		"Licenses: sen2sr MIT, see the model card for the model weights."
+		"Licenses: sen2sr (Python package) MIT."
 	));
 
-	Add_Reference("https://github.com/ESAOpenSR/sen2sr"           , SG_T("SEN2SR on GitHub"));
-	Add_Reference("https://huggingface.co/tacofoundation/sen2sr"  , SG_T("SEN2SR models on Hugging Face"));
+	Set_Model_Info(SEN2SR_JSON);   // references, resources
+
+	Add_Dynamic_Description(Get_Resources_Description());
 
 	//-----------------------------------------------------
 	for(int i=0; i<10; i++)
@@ -205,7 +208,9 @@ bool CDL_SEN2SR::On_Execute(void)
 	Add_JSON( Params, "margin"    , Parameters("MARGIN"    )->asInt()                );
 	Add_JSON( Params, "batch_size", Parameters("BATCH_SIZE")->asInt()                );
 
-	if( !Run_Model(SEN2SR_Script, SEN2SR_PACKAGES, Bands, Params, -1, true) )
+	Add_Resources_JSON(Params);   // model URLs from sen2sr.json
+
+	if( !Run_Model(SEN2SR_Script, Get_Requirements(), Bands, Params, -1, true) )
 	{
 		return( false );
 	}

@@ -23,7 +23,8 @@ _SEN2SR_MODELS = {   # subfolder on Hugging Face, input bands in model order
     "rswir": ("SEN2SRLite/Reference_RSWIR_x2", _S2_ALL),
 }
 
-_SEN2SR_URL = "https://huggingface.co/tacofoundation/sen2sr/resolve/main/%s/mlm.json"
+# model URLs (mlm.json, mlstac downloads the rest): resources "main", "rgbn"
+# and "rswir" of sen2sr.json
 
 _SEN2SR_NAMES = {   # output band names by output band count
     10: _S2_ALL,
@@ -107,7 +108,10 @@ def predict(data, params):
     if not os.path.exists(os.path.join(path, "mlm.json")):
         log("downloading model to %s" % path)
         os.makedirs(path, exist_ok=True)
-        mlstac.download(file=_SEN2SR_URL % subfolder, output_dir=path)
+        res = (params.get("resources") or {}).get(variant) or {}
+        if not res.get("url"):
+            raise RuntimeError("model '%s' is not described by the tool" % variant)
+        mlstac.download(file=res["url"], output_dir=path)
 
     device = params.get("device")
     if not device:
