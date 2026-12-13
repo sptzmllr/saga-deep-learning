@@ -10,6 +10,7 @@
 #       # data  : float32 (bands, rows, cols),
 #       #         row 0 = north, NaN = NoData
 #       # params: dict from the tool, plus 'cellsize'
+#       #         and 'georef'
 #       return array, names, nodata
 #
 # and end with 'run(predict)'. 'array' is (bands,
@@ -18,12 +19,27 @@
 # of uint8, int16, uint16,
 # int32, float32 or float64, 'names' a list of band
 # names, 'nodata' a number, float("nan") or None.
+# predict() may return None if it sent its results
+# with send_shapes() only.
 # log(text) and progress(percent) may be used.
 #
+# With 'run(predict, tiles=True)' data is a Bands
+# object instead: the input in its own data types,
+# converted to float32 only where asked for, e.g.
+#   data.shape                      (bands, rows, cols)
+#   data.tile(y0, y1, x0, x1)       float32, NaN = NoData
+#   data.valid()                    bool, all bands valid
+#   data.array()                    float32, everything
+# Scripts that work in windows need far less memory
+# this way (a 8 bit image stays 8 bit).
+#
 # Frames: [1 byte type][uint64 little endian][payload]
-# in : H (request JSON), D (float32 data)
-# out: L (log), P (progress), E (error),
-#      H (result header), D (result data)
+# in : H (request JSON), then
+#      protocol 2: one D per band, in the type given
+#                  in the request's "bands"
+#      protocol 1: one D, float32 (bands, rows, cols)
+# out: L (log), P (progress), E (error), V (vector
+#      layer), H (result header), D (result data)
 #
 
 import json, math, os, struct, sys, threading, time, traceback
@@ -192,7 +208,109 @@ def send_shapes(name, geometry, fields, records):
                 parts.append(b)
     send("V", b"".join(parts))
 
-def run(predict):
+#-----------------------------------------------------
+# Input bands (protocol 2): each band in its own data type, row 0 = north,
+# raw values. 'info' per band: dtype, nodata ([lo, hi] of raw values or None,
+# NaN is always NoData), scale and offset (value = raw * scale + offset).
+
+class Bands:
+    def __init__(self, raw, info):
+        self._raw, self._info = list(raw), list(info)
+        self.shape = (len(self._raw),) + tuple(self._raw[0].shape)
+
+    def __len__(self):
+        return self.shape[0]
+
+    def raw(self, b):
+        # band b as sent, read only: native type, no scaling, NoData not masked
+        return self._raw[b]
+
+    def info(self, b):
+        return dict(self._info[b])
+
+    def _nodata(self, b, a):
+        import numpy as np
+        mask = np.isnan(a) if a.dtype.kind == "f" else None
+        nd = self._info[b].get("nodata")
+        if nd is not None:
+            m = (a >= nd[0]) & (a <= nd[1])
+            mask = m if mask is None else mask | m
+        return mask
+
+    def _convert(self, b, a, out):
+        out[...] = a
+        scale, offset = float(self._info[b].get("scale", 1)), float(self._info[b].get("offset", 0))
+        if scale != 1.0:
+            out *= scale
+        if offset != 0.0:
+            out += offset
+        mask = self._nodata(b, a)
+        if mask is not None:
+            out[mask] = float("nan")
+
+    def tile(self, y0, y1, x0, x1, bands=None, out=None):
+        # float32 (len(bands), rows, cols) of the window [y0:y1, x0:x1],
+        # NoData = NaN, scale and offset applied; out may be given to reuse
+        import numpy as np
+        bands = range(len(self)) if bands is None else list(bands)
+        if out is None:
+            h = len(range(*slice(y0, y1).indices(self.shape[1])))
+            w = len(range(*slice(x0, x1).indices(self.shape[2])))
+            out = np.empty((len(bands), h, w), np.float32)
+        for i, b in enumerate(bands):
+            self._convert(b, self._raw[b][y0:y1, x0:x1], out[i])
+        return out
+
+    def band(self, b):
+        return self.tile(0, self.shape[1], 0, self.shape[2], [b])[0]
+
+    def valid(self, y0=0, y1=None, x0=0, x1=None):
+        # bool (rows, cols): True where no band is NoData
+        import numpy as np
+        y1 = self.shape[1] if y1 is None else y1
+        x1 = self.shape[2] if x1 is None else x1
+        ok = np.ones((len(range(*slice(y0, y1).indices(self.shape[1]))),
+                      len(range(*slice(x0, x1).indices(self.shape[2])))), bool)
+        for b in range(len(self)):
+            mask = self._nodata(b, self._raw[b][y0:y1, x0:x1])
+            if mask is not None:
+                ok &= ~mask
+        return ok
+
+    def array(self, release=False):
+        # float32 (bands, rows, cols) of everything. release: drop each native
+        # band once converted (less memory, the object is unusable afterwards)
+        import numpy as np
+        out = np.empty(self.shape, np.float32)
+        for b in range(len(self)):
+            self._convert(b, self._raw[b], out[b])
+            if release:
+                self._raw[b] = None
+        return out
+
+def _read_bands(request, nbands, nrows, ncols):
+    import numpy as np
+    if int(request.get("version", 1)) < 2:
+        kind, raw = _read_frame()
+        if kind != "D":
+            raise RuntimeError("expected data frame, got frame '%s'" % kind)
+        data = np.frombuffer(raw, dtype="<f4").reshape(nbands, nrows, ncols)
+        return data, None
+    info = request.get("bands") or []
+    if len(info) != nbands:
+        raise RuntimeError("request describes %d bands, shape says %d" % (len(info), nbands))
+    raw = []
+    for b in range(nbands):
+        kind, buf = _read_frame()
+        if kind != "D":
+            raise RuntimeError("expected data frame of band %d, got frame '%s'" % (b + 1, kind))
+        dtype = np.dtype(info[b]["dtype"]).newbyteorder("<")
+        if len(buf) != nrows * ncols * dtype.itemsize:
+            raise RuntimeError("band %d: %d bytes, expected %d" % (b + 1, len(buf), nrows * ncols * dtype.itemsize))
+        raw.append(np.frombuffer(buf, dtype=dtype).reshape(nrows, ncols))
+    return None, Bands(raw, info)
+
+def run(predict, tiles=False):
     try:
         kind, raw = _read_frame()
         if kind != "H":
@@ -203,18 +321,19 @@ def run(predict):
         params.setdefault("cellsize", request.get("cellsize"))
         params.setdefault("georef", request.get("georef"))
 
-        kind, raw = _read_frame()
-        if kind != "D":
-            raise RuntimeError("expected data frame, got frame '%s'" % kind)
+        import numpy as np
+
+        array, bands = _read_bands(request, nbands, nrows, ncols)
 
         # input is complete, from here on we may talk
         threading.Thread(target=_heartbeat, daemon=True).start()
         progress(1)
 
-        import numpy as np
-
-        data = np.frombuffer(raw, dtype="<f4").reshape(nbands, nrows, ncols)
-        del raw
+        if tiles:     # Bands object, converted on demand
+            data = bands if bands is not None else Bands(array, [{"dtype": "float32"}] * nbands)
+        else:         # float32 array, as in protocol 1
+            data = array if bands is None else bands.array(release=True)
+        del array, bands
 
         result = predict(data, params)
         del data

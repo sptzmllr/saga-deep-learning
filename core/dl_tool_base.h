@@ -40,12 +40,24 @@
 
 
 //---------------------------------------------------------
+// A grid as input band of DL_Run_Model(), rows read on demand.
+// bNative: the grid's own data type with raw values; NoData cells keep
+// their raw value, JSON (if given) receives the band's description for the
+// request: {"dtype", "nodata": [lo, hi] or null, "scale", "offset"}.
+// Otherwise (and for types without a numpy counterpart): float32, scaled
+// values, NaN = NoData. pGrid has to stay alive until the run has ended.
+SDL_Input_Band DL_Input_Band(const CSG_Grid *pGrid, bool bNative, std::string *JSON = NULL);
+
+
+//---------------------------------------------------------
 class CDL_Tool_Base : public CSG_Tool_Grid
 {
 public:
 	CDL_Tool_Base(void) {}
 
 	virtual CSG_String      Get_MenuPath        (void)  { return( _TL("Deep Learning") ); }
+
+	friend SDL_Input_Band   DL_Input_Band       (const CSG_Grid *pGrid, bool bNative, std::string *JSON);
 
 
 protected:
@@ -56,8 +68,9 @@ protected:
 	// "cpu", "cuda", "mps" or empty for automatic (-> null with Add_JSON)
 	CSG_String              Get_Device              (void);
 
-	// grids -> float32 (band, row, col), row 0 = north, NaN = NoData. Runs the
-	// protocol script plus Script, results are then in m_Header and m_Result.
+	// Runs the protocol script plus Script on the grids (protocol 2: each band
+	// in its own data type, streamed, see DL_Input_Band()), results are then in
+	// m_Header and m_Result.
 	// nBands_Expected < 0 accepts any band count. bScaled accepts results on a
 	// finer grid (rows and columns times the same integer, see m_Scale and
 	// Get_Result_System()). bTorch adds DL_TORCH_REQUIREMENT to the packages.

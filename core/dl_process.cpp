@@ -9,6 +9,8 @@
 
 #include "dl_process.h"
 
+#include <algorithm>
+
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -660,11 +662,17 @@ static uint64_t get_u64_le(const unsigned char *p)
 }
 
 //---------------------------------------------------------
-bool CDL_Process::Send_Frame(char Type, const void *Data, uint64_t Size)
+bool CDL_Process::Send_Frame_Header(char Type, uint64_t Size)
 {
 	unsigned char Head[9]; Head[0] = (unsigned char)Type; put_u64_le(Head + 1, Size);
 
-	return( Write(Head, 9) && Write(Data, (size_t)Size) );
+	return( Write(Head, 9) );
+}
+
+//---------------------------------------------------------
+bool CDL_Process::Send_Frame(char Type, const void *Data, uint64_t Size)
+{
+	return( Send_Frame_Header(Type, Size) && (Size == 0 || Write(Data, (size_t)Size)) );
 }
 
 //---------------------------------------------------------
@@ -804,10 +812,65 @@ static std::string tail(const std::string &s, size_t n = 4000)
 }
 
 //---------------------------------------------------------
+// 'D' frame(s) of the input, rows taken from the bands and written
+// in chunks of about 1 MB
+static bool DL_Send_Input(CDL_Process &Process, const SDL_Input &Input)
+{
+	const uint64_t nCells = (uint64_t)Input.nRows * Input.nCols;
+
+	uint64_t Total = 0;
+
+	for(size_t b=0; b<Input.Bands.size(); b++)
+	{
+		Total += nCells * Input.Bands[b].Type_Size;
+	}
+
+	std::vector<char> Buffer;
+
+	for(size_t b=0; b<Input.Bands.size(); b++)
+	{
+		const SDL_Input_Band &Band = Input.Bands[b];
+
+		if( !Input.bOne_Frame || b == 0 )
+		{
+			if( !Process.Send_Frame_Header('D', Input.bOne_Frame ? Total : nCells * Band.Type_Size) )
+			{
+				return( false );
+			}
+		}
+
+		size_t Row_Size = (size_t)Input.nCols * Band.Type_Size;
+
+		if( Row_Size == 0 ) { continue; }
+
+		int nChunk = (int)std::max((size_t)1, ((size_t)1 << 20) / Row_Size);
+
+		Buffer.resize((size_t)nChunk * Row_Size);
+
+		for(int y=0; y<Input.nRows; y+=nChunk)
+		{
+			int n = std::min(nChunk, Input.nRows - y);
+
+			for(int i=0; i<n; i++)
+			{
+				Band.Get_Row(y + i, Buffer.data() + (size_t)i * Row_Size);
+			}
+
+			if( !Process.Write(Buffer.data(), (size_t)n * Row_Size) )
+			{
+				return( false );
+			}
+		}
+	}
+
+	return( true );
+}
+
+//---------------------------------------------------------
 bool DL_Run_Model(
 	const std::vector<std::string>             &Cmd,
 	const std::string                          &Request_JSON,
-	const float                                *Data, size_t nValues,
+	const SDL_Input                            &Input,
 	SDL_Result_Header                          &Header,
 	std::vector<char>                          &Result,
 	const SDL_Callbacks                        &Callbacks,
@@ -829,11 +892,11 @@ bool DL_Run_Model(
 	// A failed write is not the end: the model may still send an 'E' frame telling why.
 	std::atomic<bool> bWriting(true);
 
-	std::thread Writer([&Process, &Request_JSON, Data, nValues, &bWriting]()
+	std::thread Writer([&Process, &Request_JSON, &Input, &bWriting]()
 	{
 		if( Process.Send_Frame('H', Request_JSON.data(), Request_JSON.size()) )
 		{
-			Process.Send_Frame('D', Data, (uint64_t)nValues * sizeof(float));
+			DL_Send_Input(Process, Input);
 		}
 
 		Process.Close_Stdin();   // Python sees EOF after the data
