@@ -189,16 +189,19 @@ def check_url(res, verify, notes):
     h = http_head(url)
     etag = h.get("etag") or ("last-modified: " + h["last-modified"] if h.get("last-modified") else None)
 
-    if verify or (etag and etag != res.get("etag") and res.get("etag")) or not etag:
+    # download and hash: verification asked for, the file changed (ETag), the
+    # server gives no ETag, or no checksum is recorded yet (new resource)
+    if verify or (etag and etag != res.get("etag") and res.get("etag")) or not etag or not res.get("sha256"):
         sha, n = http_sha256(url)
         if sha != res.get("sha256"):
-            if verify and res.get("etag") == etag:
+            if verify and res.get("sha256") and res.get("etag") == etag:
                 raise RuntimeError("checksum mismatch: %s instead of %s, without a change of the server's ETag"
                                    % (short(sha, 16), short(res.get("sha256"), 16)))
             new.update(sha256=sha, date=TODAY)
             if "size" in res or res.get("kind") == "weights":
                 new["size"] = format_size(n)
-            notes.append("file changed: sha256 `%s` → `%s`" % (short(res.get("sha256"), 16), short(sha, 16)))
+            notes.append(("file changed: sha256 `%s` → `%s`" % (short(res.get("sha256"), 16), short(sha, 16)))
+                         if res.get("sha256") else "new resource, sha256 `%s` recorded" % short(sha, 16))
         elif verify:
             notes.append("verified")
 
@@ -227,10 +230,12 @@ def check(res, verify):
 # like their neighbours.
 
 ANCHORS = {   # new key -> keys it should follow, first found wins
-    "track": ["repo", "url"],
-    "date" : ["size", "sha256", "path", "url"],
-    "etag" : ["date", "sha256", "url"],
-    "size" : ["sha256", "path", "url"],
+    "track"  : ["repo", "url"],
+    "date"   : ["sha256", "size", "path", "url"],
+    "etag"   : ["date", "sha256", "url"],
+    "size"   : ["sha256", "path", "url"],
+    "sha256" : ["size", "path", "url"],
+    "revision": ["track", "repo"],
 }
 
 def _field_re(key=None):
