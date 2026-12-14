@@ -38,6 +38,7 @@ CSG_String Get_Info(int i)
 
 //---------------------------------------------------------
 #include "dl_model_run.h"
+#include "dl_directory_inference.h"
 #include "omnicloudmask/omnicloudmask.h"
 #include "delineate_anything/delineate_anything.h"
 #include "flair_lc/flair_lc.h"
@@ -56,6 +57,7 @@ CSG_Tool *		Create_Tool(int i)
 	{
 	// 0 - 10: development tools and helpers (1 - 10 reserved)
 	case  0: return( new CDL_Model_Run );
+	case  1: return( new CDL_Directory_Inference );
 
 	// 11 - : models, IDs stay stable, new models get the next free ID
 	case 11: return( new CDL_OmniCloudMask );
