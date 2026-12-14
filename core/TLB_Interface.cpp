@@ -47,6 +47,7 @@ CSG_String Get_Info(int i)
 #include "dynamic_world/dynamic_world.h"
 #include "canopy_height/canopy_height.h"
 #include "deepforest/deepforest.h"
+#include "pv_segmentation/pv_segmentation.h"
 
 
 
@@ -68,9 +69,10 @@ CSG_Tool *		Create_Tool(int i)
 	case 16: return( new CDL_Dynamic_World );
 	case 17: return( new CDL_Canopy_Height );
 	case 18: return( new CDL_DeepForest );
+	case 19: return( new CDL_PV_Segmentation );
 
 	//-----------------------------------------------------
-	case 19: return( NULL );   // end of the list, unused IDs below are skipped
+	case 20: return( NULL );   // end of the list, unused IDs below are skipped
 	default: return( TLB_INTERFACE_SKIP_TOOL );
 	}
 }
