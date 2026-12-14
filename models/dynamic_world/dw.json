@@ -40,6 +40,7 @@
 			"revision": "626dc9114145f31534c5d6cebd28816f81c5e284",
 			"path"    : "dynamic_world.py",
 			"sha256"  : "70dbb8107cfdcd672ee16aaba4bbb97b48f08f1a07970a6e6466104c3c0afaff",
+			"date"    : "2026-12-12",
 			"load"    : "exec",
 			"license" : "Apache-2.0"
 		},
@@ -53,6 +54,7 @@
 			"path"    : "weights/dynamic_world.pt",
 			"sha256"  : "a70b3a60ceec1bd468dee75b94d30c511ecfbf19b31cd4a3c205c3dc2b8efb94",
 			"size"    : "957 KB",
+			"date"    : "2026-12-12",
 			"format"  : "pytorch state dict",
 			"load"    : "weights_only",
 			"license" : "Apache-2.0"

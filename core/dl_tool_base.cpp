@@ -626,6 +626,31 @@ CSG_String CDL_Tool_Base::Get_Resources_Description(void)
 
 	CSG_String HTML = CSG_String::Format("\n<h4>%s</h4>", _TL("Resources"));
 
+	//-----------------------------------------------------
+	// intro: the date the newest of the recorded states was recorded
+	// (written by tools/resolve_resources.py when a file changes upstream)
+	CSG_String Date;
+
+	for(size_t i=0; i<Items.size(); i++)
+	{
+		CSG_String d = _Get_Content(Items[i], "date");   // ISO, compares as text
+
+		if( d.Cmp(Date) > 0 ) { Date = d; }
+	}
+
+	CSG_String Link = CSG_String::Format("<a href=\"%s\">%s</a>",
+		SG_T("https://github.com/sptzmllr/saga-deep-learning/wiki/Resources"), _TL("what this means")
+	);
+
+	if( Date.is_Empty() )
+	{
+		HTML += CSG_String::Format("<p>%s (%s).</p>", _TL("The model loads the following resources"), Link.c_str());
+	}
+	else
+	{
+		HTML += CSG_String::Format("<p>%s %s (%s).</p>", _TL("The model loads the following resources, in the state recorded on"), Date.c_str(), Link.c_str());
+	}
+
 	for(size_t i=0; i<Items.size(); i++)
 	{
 		const CSG_MetaData *pRes = Items[i];

@@ -24,7 +24,7 @@ jobs:
 
       - name: Python syntax
         run: |
-          python -m py_compile core/dl_protocol.py models/*/*.py
+          python -m py_compile core/dl_protocol.py models/*/*.py tools/*.py
 
       - name: Protocol and model script together
         run: |

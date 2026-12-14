@@ -38,6 +38,7 @@
 			"path"    : "DelineateAnythingv2.pt",
 			"sha256"  : "46700b8a279b07922953a11adaeb5e658d9a2384b6334c8e0a3090886218915a",
 			"size"    : "125 MB",
+			"date"    : "2026-12-12",
 			"format"  : "ultralytics",
 			"load"    : "pickle",
 			"license" : "AGPL-3.0-only"
@@ -52,6 +53,7 @@
 			"path"    : "DelineateAnything.pt",
 			"sha256"  : "e3dcda35780083aeaefe9425b73b15a30561cdc12c43277041d04f9e88ede029",
 			"size"    : "125 MB",
+			"date"    : "2026-12-12",
 			"format"  : "ultralytics",
 			"load"    : "pickle",
 			"license" : "AGPL-3.0-only"
@@ -66,6 +68,7 @@
 			"path"    : "DelineateAnything-S.pt",
 			"sha256"  : "5463cdfb73690fc506035e4f7dce26a4c06af6ef4d207570513110c4b879d643",
 			"size"    : "18 MB",
+			"date"    : "2026-12-12",
 			"format"  : "ultralytics",
 			"load"    : "pickle",
 			"license" : "AGPL-3.0-only"
