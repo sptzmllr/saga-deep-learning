@@ -16,4 +16,3 @@ target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
 #________________________________________
 # embedded files
 dl_embed_file(${PROJECT_NAME} dl_protocol.py                         DL_Protocol_Script)	# -> dl_protocol_py.h
-dl_embed_file(${PROJECT_NAME} "${PROJECT_SOURCE_DIR}/resources.json" DL_Resources_JSON )	# -> resources_json.h
