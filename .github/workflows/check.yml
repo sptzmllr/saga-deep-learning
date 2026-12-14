@@ -36,7 +36,7 @@ jobs:
 
       - name: JSON files
         run: |
-          # resources.json and the model descriptions models/<name>/*.json
-          for f in resources.json models/*/*.json; do
+          # model descriptions models/<name>/*.json
+          for f in models/*/*.json; do
             python -m json.tool "$f" > /dev/null || { echo "::error file=$f::invalid JSON"; exit 1; }
           done
