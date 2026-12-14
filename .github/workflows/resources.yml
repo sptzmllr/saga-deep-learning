@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'pull_request' && '' || 'main' }}
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
 
       - uses: actions/setup-python@v6
         with:
