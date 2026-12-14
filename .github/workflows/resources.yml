@@ -67,6 +67,7 @@ jobs:
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           printf '\n```diff\n%s\n```\n' "$(git diff -- models)" >> "$GITHUB_STEP_SUMMARY"
+          git --no-pager diff -- models   # also in the log
 
       - name: Pull request
         if: github.event_name != 'pull_request'
