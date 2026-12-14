@@ -9,6 +9,9 @@
 # Run by hand with "verify" to also download every recorded file and check
 # its checksum (several GB, takes a while).
 #
+# Pull requests that touch the resources or this machinery get a dry run:
+# the report and the would-be diff in the run's summary, no pull request.
+#
 # On a published release, a table of all resources is appended to the
 # release notes.
 #
@@ -26,6 +29,11 @@ on:
         description: "Download every file and check its sha256"
         type: boolean
         default: false
+  pull_request:
+    paths:
+      - "models/**/*.json"
+      - "tools/resolve_resources.py"
+      - ".github/workflows/resources.yml"
   release:
     types: [published]
 
@@ -43,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && '' || 'main' }}
 
       - uses: actions/setup-python@v6
         with:
@@ -58,8 +66,10 @@ jobs:
           python tools/resolve_resources.py --update ${{ inputs.verify && '--verify' || '' }} --report report.md
           echo "status=$?" >> "$GITHUB_OUTPUT"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\n```diff\n%s\n```\n' "$(git diff -- models)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Pull request
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
