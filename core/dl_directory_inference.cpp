@@ -68,24 +68,6 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 	//-----------------------------------------------------
 	Parameters.Add_Node("", "INPUT", _TL("Input"), _TL(""));
 
-	Parameters.Add_FilePath("INPUT",
-		"DIRECTORY"     , _TL("Directory"),
-		_TL(""),
-		NULL, NULL, false, true
-	);
-
-	Parameters.Add_Bool("INPUT",
-		"RECURSIVE"     , _TL("Recursive"),
-		_TL("Also search the subdirectories."),
-		false
-	);
-
-	Parameters.Add_String("INPUT",
-		"EXTENSION"     , _TL("Extension"),
-		_TL("Extension of the input files, e.g. 'tif' or 'jp2'."),
-		"tif"
-	);
-
 	Parameters.Add_Choice("INPUT",
 		"INPUT_TYPE"    , _TL("Input Files"),
 		_TL(""),
@@ -99,6 +81,24 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 		"PATTERN"       , _TL("File Name Pattern"),
 		_TL("Multi band rasters: pattern of the file names without extension, '*' stands for the scene."),
 		"*"
+	);
+
+	Parameters.Add_FilePath("INPUT",
+		"DIRECTORY"     , _TL("Directory"),
+		_TL(""),
+		NULL, NULL, false, true
+	);
+
+	Parameters.Add_Bool("",
+		"RECURSIVE"     , _TL("Recursive"),
+		_TL("Also search the subdirectories."),
+		false
+	);
+
+	Parameters.Add_String("INPUT",
+		"EXTENSION"     , _TL("Extension"),
+		_TL("Extension of the input files, e.g. 'tif' or 'jp2'."),
+		"tif"
 	);
 
 	Parameters.Add_Node("", "OUTPUT", _TL("Output"), _TL(""));
@@ -222,9 +222,6 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pM
 
 		switch( pParameter->Get_Type() )
 		{
-		case PARAMETER_TYPE_Grid_System:
-			break;
-
 		case PARAMETER_TYPE_Grid:
 			if( pParameter->is_Input () ) { m_Inputs .Add(pParameter->Get_Identifier()); }
 			if( pParameter->is_Output() ) { m_Outputs.Add(pParameter->Get_Identifier()); }
@@ -234,17 +231,10 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pM
 			if( pParameter->is_Output() ) { m_Outputs.Add(pParameter->Get_Identifier()); }
 			break;
 
-		default: {
-			CSG_Parameter *pCopy = pMirror->Add_Parameter(pParameter);   // keeps identifier and parent
-
-			if( pCopy )
-			{
-				pCopy->Set_Enabled(pParameter->is_Enabled());
-			}
-			break; }
+		default: break;
 		}
 	}
-
+	
 	//-----------------------------------------------------
 	pMirror->Add_Node("", "DI_INPUT_FILES", _TL("Input Files"), _TL(""));
 
@@ -272,6 +262,29 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pM
 		pMirror->Add_Bool("DI_OUTPUT_FILES", m_Outputs[i] + "_SAVE", pOutput->Get_Name(), _TL(""),
 			!pOutput->is_Optional()
 		);
+	}
+	
+	//-----------------------------------------------------
+	for(int i=0; i<pTool->Get_Count(); i++)
+	{
+		CSG_Parameter *pParameter = pTool->Get_Parameter(i);
+
+		switch( pParameter->Get_Type() )
+		{
+		case PARAMETER_TYPE_Grid_System:
+		case PARAMETER_TYPE_Grid:
+		case PARAMETER_TYPE_Grid_List:
+			break;
+
+		default: {
+			CSG_Parameter *pCopy = pMirror->Add_Parameter(pParameter);   // keeps identifier and parent
+
+			if( pCopy )
+			{
+				pCopy->Set_Enabled(pParameter->is_Enabled());
+			}
+			break; }
+		}
 	}
 
 	_Mirror_From_Tool(pMirror);
@@ -341,10 +354,13 @@ void CDL_Directory_Inference::_Enable_Files(CSG_Parameters *pMirror)
 int CDL_Directory_Inference::On_Parameter_Changed(CSG_Parameters *pParameters, CSG_Parameter *pParameter)
 {
 	CSG_Parameters *pMirror = _Get_Mirror(pParameters);
-
+	
 	if( pParameter->Cmp_Identifier("TOOL") && pMirror )
 	{
 		_Set_Tool(pParameter->asChoice()->Get_Data(), pMirror);
+		// Refresh the parameter count in the GUI
+		CSG_Parameter *pParameter_Parameters = pParameters->Get_Parameter("TOOL_PARAMETERS");
+		if( pParameter_Parameters ) pParameter_Parameters->has_Changed();
 	}
 
 	else if( pMirror == pParameters && m_pTool )   // a mirrored parameter
