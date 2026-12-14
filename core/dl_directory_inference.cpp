@@ -62,7 +62,7 @@ CDL_Directory_Inference::CDL_Directory_Inference(void)
 
 	Parameters.Add_Parameters("TOOL",
 		"TOOL_PARAMETERS", _TL("Model Settings"),
-		_TL("Parameters of the selected tool. Its input grids get file name patterns or band numbers under 'Input', its optional outputs a switch under 'Output'.")
+		_TL("Parameters of the selected tool, with file name patterns or band numbers for its input grids.")
 	);
 
 	//-----------------------------------------------------
@@ -200,25 +200,13 @@ void CDL_Directory_Inference::_Del_Tool(void)
 
 //---------------------------------------------------------
 // Creates an instance of the tool and mirrors its parameters into
-// TOOL_PARAMETERS: everything except grid systems and grids. The input
-// grids get a pattern and a band number, optional outputs a 'save' switch,
-// both in the top level set next to the directory settings.
-bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pParameters)
+// TOOL_PARAMETERS: everything except grid systems, input grids (they get
+// a pattern and a band number) and output grids (they get a 'save' switch).
+bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pMirror)
 {
-	for(int i=0; i<m_Inputs.Get_Count(); i++)   // file parameters of the previous tool
-	{
-		pParameters->Del_Parameter(m_Inputs[i] + "_PATTERN");
-		pParameters->Del_Parameter(m_Inputs[i] + "_BAND"   );
-	}
-
-	for(int i=0; i<m_Outputs.Get_Count(); i++)
-	{
-		pParameters->Del_Parameter(m_Outputs[i] + "_SAVE");
-	}
-
 	_Del_Tool();
 
-	CSG_Parameters *pMirror = _Get_Mirror(pParameters); pMirror->Del_Parameters();
+	pMirror->Del_Parameters();
 
 	if( ID.is_Empty() || !(m_pTool = SG_Get_Tool_Library_Manager().Create_Tool(Get_Library(), ID.asInt())) )
 	{
@@ -258,32 +246,33 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pP
 	}
 
 	//-----------------------------------------------------
+	pMirror->Add_Node("", "DI_INPUT_FILES", _TL("Input Files"), _TL(""));
+
 	for(int i=0; i<m_Inputs.Get_Count(); i++)
 	{
 		CSG_Parameter *pGrid = (*pTool)(m_Inputs[i]);
 
-		pParameters->Add_String("INPUT_TYPE", m_Inputs[i] + "_PATTERN", pGrid->Get_Name(),
+		pMirror->Add_String("DI_INPUT_FILES", m_Inputs[i] + "_PATTERN", pGrid->Get_Name(),
 			_TL("File name pattern without extension, '*' stands for the scene, e.g. '*_B04'."),
 			"*_" + m_Inputs[i]
 		);
 
-		pParameters->Add_Int   ("INPUT_TYPE", m_Inputs[i] + "_BAND"   , pGrid->Get_Name(),
+		pMirror->Add_Int   ("DI_INPUT_FILES", m_Inputs[i] + "_BAND"   , pGrid->Get_Name(),
 			_TL("Band number in the multi band raster."),
 			i + 1, 1, true
 		);
 	}
 
-	for(int i=0; i<m_Outputs.Get_Count(); i++)   // mandatory outputs are always saved
+	pMirror->Add_Node("", "DI_OUTPUT_FILES", _TL("Save"), _TL(""));
+
+	for(int i=0; i<m_Outputs.Get_Count(); i++)
 	{
 		CSG_Parameter *pOutput = (*pTool)(m_Outputs[i]);
 
-		if( pOutput->is_Optional() )
-		{
-			pParameters->Add_Bool("OUTPUT", m_Outputs[i] + "_SAVE", pOutput->Get_Name(), _TL("Save this optional output."), false);
-		}
+		pMirror->Add_Bool("DI_OUTPUT_FILES", m_Outputs[i] + "_SAVE", pOutput->Get_Name(), _TL(""),
+			!pOutput->is_Optional()
+		);
 	}
-
-	_Enable_Files(pParameters);
 
 	_Mirror_From_Tool(pMirror);
 
@@ -325,11 +314,12 @@ void CDL_Directory_Inference::_Mirror_From_Tool(CSG_Parameters *pMirror)
 		}
 	}
 
+	_Enable_Files(pMirror);
 }
 
 //---------------------------------------------------------
-// patterns or band numbers (top level set), only for the input grids the tool uses
-void CDL_Directory_Inference::_Enable_Files(CSG_Parameters *pParameters)
+// patterns or band numbers, only for the input grids the tool uses
+void CDL_Directory_Inference::_Enable_Files(CSG_Parameters *pMirror)
 {
 	for(int i=0; i<m_Inputs.Get_Count(); i++)
 	{
@@ -337,8 +327,8 @@ void CDL_Directory_Inference::_Enable_Files(CSG_Parameters *pParameters)
 
 		bool bUsed = pGrid && pGrid->is_Enabled();   // e.g. NIR only with the RGBI model
 
-		pParameters->Set_Enabled(m_Inputs[i] + "_PATTERN", bUsed &&  m_bSingle);
-		pParameters->Set_Enabled(m_Inputs[i] + "_BAND"   , bUsed && !m_bSingle);
+		pMirror->Set_Enabled(m_Inputs[i] + "_PATTERN", bUsed &&  m_bSingle);
+		pMirror->Set_Enabled(m_Inputs[i] + "_BAND"   , bUsed && !m_bSingle);
 	}
 }
 
@@ -352,9 +342,9 @@ int CDL_Directory_Inference::On_Parameter_Changed(CSG_Parameters *pParameters, C
 {
 	CSG_Parameters *pMirror = _Get_Mirror(pParameters);
 
-	if( pParameter->Cmp_Identifier("TOOL") && pMirror && pMirror != pParameters )
+	if( pParameter->Cmp_Identifier("TOOL") && pMirror )
 	{
-		_Set_Tool(pParameter->asChoice()->Get_Data(), pParameters);
+		_Set_Tool(pParameter->asChoice()->Get_Data(), pMirror);
 	}
 
 	else if( pMirror == pParameters && m_pTool )   // a mirrored parameter
@@ -375,7 +365,12 @@ int CDL_Directory_Inference::On_Parameters_Enable(CSG_Parameters *pParameters, C
 
 		pParameters->Set_Enabled("PATTERN", !m_bSingle);
 
-		_Enable_Files(pParameters);
+		CSG_Parameters *pMirror = _Get_Mirror(pParameters);
+
+		if( pMirror )
+		{
+			_Enable_Files(pMirror);
+		}
 	}
 
 	return( CSG_Tool::On_Parameters_Enable(pParameters, pParameter) );
@@ -429,6 +424,8 @@ bool CDL_Directory_Inference::_Find_Scenes(TDI_Scenes &Scenes)
 		return( false );
 	}
 
+	CSG_Parameters *pMirror = _Get_Mirror(&Parameters);
+
 	bool bSingle = Parameters("INPUT_TYPE")->asInt() == 0;
 
 	std::vector<CSG_String> Used;   // enabled input grids
@@ -452,7 +449,7 @@ bool CDL_Directory_Inference::_Find_Scenes(TDI_Scenes &Scenes)
 		{
 			for(size_t j=0; j<Used.size(); j++)
 			{
-				if( _Match(Name, Parameters(Used[j] + "_PATTERN")->asString(), Key) )
+				if( _Match(Name, (*pMirror)(Used[j] + "_PATTERN")->asString(), Key) )
 				{
 					Scenes[Key][Used[j]] = Files[i];
 				}
@@ -546,14 +543,14 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 {
 	CSG_Data_Manager Data;   // inputs and the tool's outputs of this scene, freed at the end
 
-	CSG_Parameters *pTool = m_pTool->Get_Parameters();
+	CSG_Parameters *pMirror = _Get_Mirror(&Parameters), *pTool = m_pTool->Get_Parameters();
 
 	bool bSingle = Parameters("INPUT_TYPE")->asInt() == 0;
 
 	//-----------------------------------------------------
 	for(auto File=Files.begin(); File!=Files.end(); File++)
 	{
-		int Band = bSingle ? 1 : Parameters(File->first + "_BAND")->asInt();
+		int Band = bSingle ? 1 : (*pMirror)(File->first + "_BAND")->asInt();
 
 		CSG_Grid *pGrid = _Get_Grid(Data, File->second, Band);
 
@@ -580,7 +577,7 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 
 		if( pOutput->Get_Type() == PARAMETER_TYPE_Grid )
 		{
-			pOutput->Set_Value(_Save_Output(m_Outputs[i]) ? DATAOBJECT_CREATE : DATAOBJECT_NOTSET);
+			pOutput->Set_Value((*pMirror)(m_Outputs[i] + "_SAVE")->asBool() || !pOutput->is_Optional() ? DATAOBJECT_CREATE : DATAOBJECT_NOTSET);
 		}
 	}
 
@@ -594,7 +591,7 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 	//-----------------------------------------------------
 	for(int i=0; bResult && i<m_Outputs.Get_Count(); i++)
 	{
-		if( !_Save_Output(m_Outputs[i]) )
+		if( !(*pMirror)(m_Outputs[i] + "_SAVE")->asBool() )
 		{
 			continue;
 		}
@@ -677,15 +674,6 @@ CSG_Grid * CDL_Directory_Inference::_Get_Grid(CSG_Data_Manager &Data, const CSG_
 	}
 
 	return( NULL );
-}
-
-//---------------------------------------------------------
-// mandatory outputs always, optional ones if switched on
-bool CDL_Directory_Inference::_Save_Output(const CSG_String &ID)
-{
-	CSG_Parameter *pSave = Parameters(ID + "_SAVE");
-
-	return( pSave ? pSave->asBool() : true );
 }
 
 //---------------------------------------------------------
