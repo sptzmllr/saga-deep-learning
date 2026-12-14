@@ -1,0 +1,126 @@
+# .github/workflows/resources.yml
+#
+# Checks the model resources (models/*/*.json) against their sources once a
+# week with tools/resolve_resources.py. If something changed upstream, the
+# updated descriptions go into a pull request from the branch bot/resources
+# (one open PR at a time, updated on every run), so a new state is only used
+# once it has been merged.
+#
+# Run by hand with "verify" to also download every recorded file and check
+# its checksum (several GB, takes a while).
+#
+# Pull requests that touch the resources or this machinery get a dry run:
+# the report and the would-be diff in the run's summary, no pull request.
+#
+# On a published release, a table of all resources is appended to the
+# release notes.
+#
+# Needs: Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests".
+
+name: resources
+
+on:
+  schedule:
+    - cron: "37 3 * * 1"      # Mondays, 03:37 UTC
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: "Download every file and check its sha256"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "models/**/*.json"
+      - "tools/resolve_resources.py"
+      - ".github/workflows/resources.yml"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write               # to start the builds on the bot branch
+
+jobs:
+  #-------------------------------------------------------
+  check:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Resolve
+        id: resolve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python tools/resolve_resources.py --update ${{ inputs.verify && '--verify' || '' }} --report report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\n```diff\n%s\n```\n' "$(git diff -- models)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- models; then
+            echo "No changes."
+            exit 0
+          fi
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git switch -C bot/resources
+          git commit -q -m "Resources: current upstream state" -- models
+          git push -f origin bot/resources
+
+          if [ "$(gh pr list --head bot/resources --state open --json number --jq length)" = "0" ]; then
+            gh pr create --head bot/resources --base main --title "Resources: upstream changes" --body-file report.md
+          else
+            gh pr edit bot/resources --body-file report.md
+          fi
+
+          # pushes with the workflow token start no workflows, dispatching does
+          for w in check.yml windows-build.yml linux-build.yml freebsd-build.yml; do
+            gh workflow run "$w" --ref bot/resources || echo "::warning::could not start $w"
+          done
+
+      - name: Errors
+        if: steps.resolve.outputs.status != '0'
+        run: |
+          echo "::error::some resources could not be checked, see the summary"
+          exit 1
+
+  #-------------------------------------------------------
+  release-notes:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Append the resources to the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 tools/resolve_resources.py --list resources.md
+          {
+            gh release view "$TAG" --json body --jq .body
+            printf '\n\n## Model resources\n\nThe tools of this release load these files ([what this means](https://github.com/sptzmllr/saga-deep-learning/wiki/Resources)):\n\n'
+            cat resources.md
+          } > notes.md
+          gh release edit "$TAG" --notes-file notes.md
