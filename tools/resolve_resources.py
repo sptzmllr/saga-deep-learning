@@ -154,6 +154,18 @@ def check_git(res, verify, notes):
         notes.append("follows `%s` (default branch, newly recorded)" % track)
 
     rev = res.get("revision")
+
+    if rev and not res.get("sha256"):
+        # new resource with a chosen revision: record the file as it is there
+        rev_id, rev_sha, rev_size = src.file_info(repo, rev, path)
+        sha, n = file_sha256(src, repo, rev, path, rev_sha)
+        new.update(sha256=sha, date=TODAY)
+        size = format_size(n or rev_size)
+        if size and ("size" in res or res.get("kind") == "weights"):
+            new["size"] = size
+        notes.append("new resource, sha256 `%s` recorded at `%s`" % (short(sha, 16), short(rev, 12)))
+        return new
+
     head = src.commit(repo, track)
 
     if verify and rev and res.get("sha256"):
