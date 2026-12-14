@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <charconv>
+#include <limits>
 
 
 ///////////////////////////////////////////////////////////
@@ -46,6 +47,104 @@ std::string CDL_Tool_Base::to_JSON(double d)
 	for(char *p=s; *p; p++) { if( *p == ',' ) { *p = '.'; } }   // in case of a locale with decimal comma
 
 	return( s );
+}
+
+
+///////////////////////////////////////////////////////////
+//                                                       //
+///////////////////////////////////////////////////////////
+
+//---------------------------------------------------------
+template <typename T>
+static void DL_Get_Row_Raw(const CSG_Grid *pGrid, int Row, char *Buffer)
+{
+	int yy = pGrid->Get_NY() - 1 - Row;   // SAGA row 0 is the southernmost
+
+	for(int x=0; x<pGrid->Get_NX(); x++)
+	{
+		T v = (T)pGrid->asDouble(x, yy, false);   // raw, NoData cells keep their raw value
+
+		memcpy(Buffer + x * sizeof(T), &v, sizeof(T));
+	}
+}
+
+//---------------------------------------------------------
+static void DL_Get_Row_Float(const CSG_Grid *pGrid, int Row, char *Buffer)
+{
+	int yy = pGrid->Get_NY() - 1 - Row;
+
+	for(int x=0; x<pGrid->Get_NX(); x++)
+	{
+		float v = pGrid->is_NoData(x, yy) ? NAN : pGrid->asFloat(x, yy);   // scaled
+
+		memcpy(Buffer + x * sizeof(float), &v, sizeof(float));
+	}
+}
+
+//---------------------------------------------------------
+SDL_Input_Band DL_Input_Band(const CSG_Grid *pGrid, bool bNative, std::string *JSON)
+{
+	SDL_Input_Band Band;
+
+	double Min = 0., Max = 0.; bool bInteger = true;
+
+	#define DL_RAW(T, Name) Band.Type = Name; Band.Type_Size = sizeof(T);\
+		Min = (double)(std::numeric_limits<T>::lowest)(); Max = (double)(std::numeric_limits<T>::max)();\
+		Band.Get_Row = [pGrid](int Row, char *Buffer) { DL_Get_Row_Raw<T>(pGrid, Row, Buffer); }
+
+	switch( bNative ? pGrid->Get_Type() : SG_DATATYPE_Undefined )
+	{
+	case SG_DATATYPE_Bit   :
+	case SG_DATATYPE_Byte  : DL_RAW(uint8_t , "uint8"  ); break;
+	case SG_DATATYPE_Char  : DL_RAW(int8_t  , "int8"   ); break;
+	case SG_DATATYPE_Word  : DL_RAW(uint16_t, "uint16" ); break;
+	case SG_DATATYPE_Short : DL_RAW(int16_t , "int16"  ); break;
+	case SG_DATATYPE_DWord : DL_RAW(uint32_t, "uint32" ); break;
+	case SG_DATATYPE_Int   : DL_RAW(int32_t , "int32"  ); break;
+	case SG_DATATYPE_ULong : DL_RAW(uint64_t, "uint64" ); break;
+	case SG_DATATYPE_Long  : DL_RAW(int64_t , "int64"  ); break;
+	case SG_DATATYPE_Float : DL_RAW(float   , "float32"); bInteger = false; break;
+	case SG_DATATYPE_Double: DL_RAW(double  , "float64"); bInteger = false; break;
+
+	default:   // converted: float32, scaled, NaN = NoData
+		Band.Type = "float32"; Band.Type_Size = sizeof(float);
+		Band.Get_Row = [pGrid](int Row, char *Buffer) { DL_Get_Row_Float(pGrid, Row, Buffer); };
+
+		if( JSON ) { *JSON = "{\"dtype\": \"float32\", \"nodata\": null, \"scale\": 1, \"offset\": 0}"; }
+
+		return( Band );
+	}
+
+	#undef DL_RAW
+
+	//-----------------------------------------------------
+	if( JSON )
+	{
+		// raw NoData values as SAGA's is_NoData_Value() sees them: a range if
+		// lower < upper, else the lower value alone (NaN is always NoData)
+		double Lo = pGrid->Get_NoData_Value(false), Hi = pGrid->Get_NoData_Value(true);
+
+		if( !(Lo < Hi) ) { Hi = Lo; }
+
+		std::string NoData = "null";
+
+		if( bInteger )   // only values the type can hold
+		{
+			Lo = (std::max)(Min, std::ceil (Lo));
+			Hi = (std::min)(Max, std::floor(Hi));
+		}
+
+		if( std::isfinite(Lo) && std::isfinite(Hi) && Lo <= Hi )
+		{
+			NoData = "[" + CDL_Tool_Base::to_JSON(Lo) + ", " + CDL_Tool_Base::to_JSON(Hi) + "]";
+		}
+
+		*JSON = "{\"dtype\": \"" + Band.Type + "\", \"nodata\": " + NoData
+			+ ", \"scale\": "  + CDL_Tool_Base::to_JSON(pGrid->is_Scaled() ? pGrid->Get_Scaling() : 1.)
+			+ ", \"offset\": " + CDL_Tool_Base::to_JSON(pGrid->is_Scaled() ? pGrid->Get_Offset () : 0.) + "}";
+	}
+
+	return( Band );
 }
 
 
@@ -131,37 +230,33 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 		std::string(DL_Protocol_Script) + Script
 	);
 
-	std::string Request = "{\"version\": 1, \"shape\": ["
+	//-----------------------------------------------------
+	// protocol 2: each band in its own data type, one 'D' frame per band,
+	// rows streamed from the grids (no copy of the whole input)
+	SDL_Input Input; Input.nRows = NY; Input.nCols = NX; Input.bOne_Frame = false;
+
+	std::string Bands_JSON;
+
+	for(int b=0; b<nBands; b++)
+	{
+		if( !Bands[b] || Bands[b]->Get_NX() != NX || Bands[b]->Get_NY() != NY )
+		{
+			Error_Set(_TL("input band does not match the grid system")); return( false );
+		}
+
+		std::string JSON; Input.Bands.push_back(DL_Input_Band(Bands[b], true, &JSON));
+
+		Bands_JSON += (b > 0 ? ", " : "") + JSON;
+	}
+
+	std::string Request = "{\"version\": 2, \"shape\": ["
 		+ std::to_string(nBands) + ", " + std::to_string(NY) + ", " + std::to_string(NX)
-		+ "], \"dtype\": \"float32\", \"cellsize\": " + to_JSON(Get_Cellsize())
+		+ "], \"bands\": [" + Bands_JSON + "], \"cellsize\": " + to_JSON(Get_Cellsize())
 		// upper left corner of the upper left cell, SAGA's extent refers to cell centres
 		+ ", \"georef\": {\"x_min\": " + to_JSON(Get_XMin() - 0.5 * Get_Cellsize())
 		+ ", \"y_max\": " + to_JSON(Get_YMax() + 0.5 * Get_Cellsize())
 		+ ", \"cellsize\": " + to_JSON(Get_Cellsize()) + "}"
 		+ ", \"params\": " + (Params_JSON.empty() ? std::string("{}") : Params_JSON) + "}";
-
-	//-----------------------------------------------------
-	Process_Set_Text(_TL("preparing data"));
-
-	std::vector<float> Data((size_t)nBands * NY * NX);
-
-	for(int b=0; b<nBands; b++)
-	{
-		CSG_Grid *pGrid = Bands[b];
-
-		#pragma omp parallel for
-		for(int y=0; y<NY; y++)
-		{
-			int yy = NY - 1 - y;   // SAGA row 0 is the southernmost
-
-			float *pRow = Data.data() + ((size_t)b * NY + y) * NX;
-
-			for(int x=0; x<NX; x++)
-			{
-				pRow[x] = pGrid->is_NoData(x, yy) ? NAN : pGrid->asFloat(x, yy);
-			}
-		}
-	}
 
 	//-----------------------------------------------------
 	CSG_String Running = CSG_String::Format("%s: %s", _TL("running"), Get_Name().c_str());
@@ -215,9 +310,7 @@ bool CDL_Tool_Base::Run_Model(const char *Script, const std::vector<std::string>
 
 	std::string Error;
 
-	bool bOkay = DL_Run_Model(Cmd, Request, Data.data(), Data.size(), m_Header, m_Result, Callbacks, Error);
-
-	std::vector<float>().swap(Data);   // free the input copy before the output is built
+	bool bOkay = DL_Run_Model(Cmd, Request, Input, m_Header, m_Result, Callbacks, Error);
 
 	if( !bOkay )
 	{

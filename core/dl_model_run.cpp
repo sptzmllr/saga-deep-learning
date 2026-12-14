@@ -9,6 +9,7 @@
 
 #include "dl_model_run.h"
 #include "dl_process.h"
+#include "dl_tool_base.h"
 
 #include <cmath>
 #include <vector>
@@ -139,26 +140,13 @@ bool CDL_Model_Run::On_Execute(void)
 		+ std::to_string(nBands) + ", " + std::to_string(NY) + ", " + std::to_string(NX)
 		+ "], \"dtype\": \"float32\", \"params\": " + Params + "}";
 
-	Process_Set_Text(_TL("preparing data"));
-
-	std::vector<float> Data((size_t)nBands * NY * NX);
+	// protocol 1 for external scripts: float32, all bands in one 'D' frame,
+	// streamed row by row from the grids
+	SDL_Input Input; Input.nRows = NY; Input.nCols = NX; Input.bOne_Frame = true;
 
 	for(int b=0; b<nBands; b++)
 	{
-		CSG_Grid *pGrid = pBands->Get_Grid(b);
-
-		#pragma omp parallel for
-		for(int y=0; y<NY; y++)
-		{
-			int yy = NY - 1 - y;   // SAGA row 0 is the southernmost
-
-			float *pRow = Data.data() + ((size_t)b * NY + y) * NX;
-
-			for(int x=0; x<NX; x++)
-			{
-				pRow[x] = pGrid->is_NoData(x, yy) ? NAN : pGrid->asFloat(x, yy);
-			}
-		}
+		Input.Bands.push_back(DL_Input_Band(pBands->Get_Grid(b), false));
 	}
 
 	//-----------------------------------------------------
@@ -176,9 +164,7 @@ bool CDL_Model_Run::On_Execute(void)
 		Message_Add(from_utf8(Line)); if( Percent >= 0. ) { Set_Progress(Percent, 100.); }
 	};
 
-	bool bOkay = DL_Run_Model(Cmd, Request, Data.data(), Data.size(), Header, Result, Callbacks, Error);
-
-	std::vector<float>().swap(Data);   // free the input copy before building the output
+	bool bOkay = DL_Run_Model(Cmd, Request, Input, Header, Result, Callbacks, Error);
 
 	if( !bOkay )
 	{

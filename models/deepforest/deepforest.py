@@ -44,19 +44,24 @@ def predict(data, params):
     if data.shape[0] != 3:
         raise RuntimeError("DeepForest needs red, green and blue, got %d bands" % data.shape[0])
 
-    valid = ~np.isnan(data).any(axis=0)
+    # data is a Bands object (run(predict, tiles=True)): the input stays in
+    # its own type, windows are converted to float32 one at a time
+    valid = data.valid()
     if not valid.any():
         raise RuntimeError("all input cells are NoData")
 
-    #-----------------------------------------------------
     # 8 bit as is, or a given range stretched to 0..255; then / 255
     lo, hi = params.get("min"), params.get("max")
-    if lo is not None and hi is not None and float(hi) > float(lo):
-        data -= float(lo)
-        data *= 255.0 / (float(hi) - float(lo))
-    np.clip(data, 0, 255, out=data)
-    data /= 255.0
-    np.nan_to_num(data, copy=False, nan=0.0)
+    stretch = lo is not None and hi is not None and float(hi) > float(lo)
+
+    def window(y, x, size):
+        img = data.tile(y, y + size, x, x + size)
+        if stretch:
+            img -= float(lo)
+            img *= 255.0 / (float(hi) - float(lo))
+        np.clip(img, 0, 255, out=img)
+        img /= 255.0
+        return np.nan_to_num(img, copy=False, nan=0.0)
 
     #-----------------------------------------------------
     log("loading the DeepForest tree model")
@@ -87,7 +92,7 @@ def predict(data, params):
     t0 = time.time()
     for i in range(0, len(windows), batch):
         chunk = windows[i:i + batch]
-        images = [torch.from_numpy(np.ascontiguousarray(data[:, y:y + size, x:x + size])).to(device) for y, x in chunk]
+        images = [torch.from_numpy(window(y, x, size)).to(device) for y, x in chunk]
         with torch.inference_mode():
             results = model(images)
         for (y, x), r in zip(chunk, results):
@@ -145,4 +150,4 @@ def predict(data, params):
     ids[~valid] = np.nan
     return ids[None], ["Tree Crowns"], float("nan")
 
-run(predict)
+run(predict, tiles=True)

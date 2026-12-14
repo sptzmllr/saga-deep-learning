@@ -66,6 +66,7 @@ public:
 	//-----------------------------------------------------
 	// saga-deep-learning frames: [1 byte type][uint64 little endian length][payload]
 	bool                Send_Frame  (char Type, const void *Data, uint64_t Size);
+	bool                Send_Frame_Header(char Type, uint64_t Size);   // payload follows with Write()
 	bool                Read_Frame_Header(char &Type, uint64_t &Size);
 	bool                Read_Text   (uint64_t Size, std::string &Text);
 
@@ -161,13 +162,39 @@ struct SDL_Callbacks
 
 
 //---------------------------------------------------------
-// complete round trip: start Cmd, send request header (JSON) and float32 data
-// (from a second thread, so the caller stays responsive while uv installs),
-// receive setup lines, log/progress messages and the result.
+// Input of a model run. It is not copied into a buffer: the
+// writer thread asks each band for its rows (row 0 = north)
+// and streams them into the pipe, a few rows at a time.
+struct SDL_Input_Band
+{
+	std::string              Type;          // numpy name: uint8, int8, uint16, ..., float32, float64
+	size_t                   Type_Size = 0;
+
+	// fills Buffer with the nCols values of Row (0 = north), little endian;
+	// called from the writer thread
+	std::function<void(int Row, char *Buffer)> Get_Row;
+};
+
+struct SDL_Input
+{
+	int                      nRows = 0, nCols = 0;
+
+	// false (protocol 2): one 'D' frame per band
+	// true  (protocol 1): all bands in one 'D' frame
+	bool                     bOne_Frame = false;
+
+	std::vector<SDL_Input_Band> Bands;
+};
+
+
+//---------------------------------------------------------
+// complete round trip: start Cmd, send request header (JSON) and the input
+// bands (from a second thread, so the caller stays responsive while uv
+// installs), receive setup lines, log/progress messages and the result.
 bool DL_Run_Model(
 	const std::vector<std::string>             &Cmd,
 	const std::string                          &Request_JSON,
-	const float                                *Data, size_t nValues,
+	const SDL_Input                            &Input,
 	SDL_Result_Header                          &Header,
 	std::vector<char>                          &Result,
 	const SDL_Callbacks                        &Callbacks,
