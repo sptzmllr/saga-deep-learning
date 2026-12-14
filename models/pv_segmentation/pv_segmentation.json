@@ -35,12 +35,12 @@
 			"kind"    : "weights",
 			"url"     : "https://zenodo.org/records/10036926/files/PV-Segmentation-deeplabv3.pt?download=1",
 			"size"    : "245 MB",
+			"sha256"  : "e5f1a6aa12725561019ffd903f51275e85a69625722ed30c384b0425ff2d65b5",
 			"date"    : "2026-12-14",
 			"etag"    : "last-modified: Sat, 17 Oct 2026 21:51:50 GMT",
 			"format"  : "pickled pytorch model",
 			"load"    : "weights_only",
-			"license" : "CC-BY-4.0",
-			"sha256"  : "e5f1a6aa12725561019ffd903f51275e85a69625722ed30c384b0425ff2d65b5"
+			"license" : "CC-BY-4.0"
 		}
 	],
 

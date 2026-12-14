@@ -230,10 +230,12 @@ def check(res, verify):
 # like their neighbours.
 
 ANCHORS = {   # new key -> keys it should follow, first found wins
-    "track": ["repo", "url"],
-    "date" : ["size", "sha256", "path", "url"],
-    "etag" : ["date", "sha256", "url"],
-    "size" : ["sha256", "path", "url"],
+    "track"  : ["repo", "url"],
+    "date"   : ["sha256", "size", "path", "url"],
+    "etag"   : ["date", "sha256", "url"],
+    "size"   : ["sha256", "path", "url"],
+    "sha256" : ["size", "path", "url"],
+    "revision": ["track", "repo"],
 }
 
 def _field_re(key=None):
