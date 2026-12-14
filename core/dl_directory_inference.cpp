@@ -253,15 +253,20 @@ bool CDL_Directory_Inference::_Set_Tool(const CSG_String &ID, CSG_Parameters *pM
 		);
 	}
 
-	pMirror->Add_Node("", "DI_OUTPUT_FILES", _TL("Save"), _TL(""));
-
+	// mandatory outputs are always saved, optional ones get a check box
 	for(int i=0; i<m_Outputs.Get_Count(); i++)
 	{
 		CSG_Parameter *pOutput = (*pTool)(m_Outputs[i]);
 
-		pMirror->Add_Bool("DI_OUTPUT_FILES", m_Outputs[i] + "_SAVE", pOutput->Get_Name(), _TL(""),
-			!pOutput->is_Optional()
-		);
+		if( pOutput->is_Optional() )
+		{
+			if( !(*pMirror)("DI_OUTPUT_FILES") )
+			{
+				pMirror->Add_Node("", "DI_OUTPUT_FILES", _TL("Optional Outputs"), _TL("Optional outputs of the model to be saved as well."));
+			}
+
+			pMirror->Add_Bool("DI_OUTPUT_FILES", m_Outputs[i] + "_SAVE", pOutput->Get_Name(), _TL("Save this optional output."), false);
+		}
 	}
 	
 	//-----------------------------------------------------
@@ -593,7 +598,7 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 
 		if( pOutput->Get_Type() == PARAMETER_TYPE_Grid )
 		{
-			pOutput->Set_Value((*pMirror)(m_Outputs[i] + "_SAVE")->asBool() || !pOutput->is_Optional() ? DATAOBJECT_CREATE : DATAOBJECT_NOTSET);
+			pOutput->Set_Value(_Save_Output(pMirror, m_Outputs[i]) ? DATAOBJECT_CREATE : DATAOBJECT_NOTSET);
 		}
 	}
 
@@ -607,7 +612,7 @@ bool CDL_Directory_Inference::_Run_Scene(const CSG_String &Key, const TDI_Files 
 	//-----------------------------------------------------
 	for(int i=0; bResult && i<m_Outputs.Get_Count(); i++)
 	{
-		if( !(*pMirror)(m_Outputs[i] + "_SAVE")->asBool() )
+		if( !_Save_Output(pMirror, m_Outputs[i]) )
 		{
 			continue;
 		}
@@ -690,6 +695,15 @@ CSG_Grid * CDL_Directory_Inference::_Get_Grid(CSG_Data_Manager &Data, const CSG_
 	}
 
 	return( NULL );
+}
+
+//---------------------------------------------------------
+// mandatory outputs always (no check box), optional ones if switched on
+bool CDL_Directory_Inference::_Save_Output(CSG_Parameters *pMirror, const CSG_String &ID)
+{
+	CSG_Parameter *pSave = pMirror ? (*pMirror)(ID + "_SAVE") : NULL;
+
+	return( pSave ? pSave->asBool() : true );
 }
 
 //---------------------------------------------------------

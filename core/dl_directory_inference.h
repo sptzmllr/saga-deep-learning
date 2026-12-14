@@ -74,6 +74,7 @@ private:
 	bool                    _Run_Scene              (const CSG_String &Key, const TDI_Files &Files);
 
 	CSG_Grid *              _Get_Grid               (CSG_Data_Manager &Data, const CSG_String &File, int Band);
+	static bool             _Save_Output            (CSG_Parameters *pMirror, const CSG_String &ID);
 	bool                    _Save                   (CSG_Grid *pGrid, const CSG_String &Key);
 
 };
