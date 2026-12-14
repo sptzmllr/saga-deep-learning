@@ -89,7 +89,7 @@ SDL_Input_Band DL_Input_Band(const CSG_Grid *pGrid, bool bNative, std::string *J
 	double Min = 0., Max = 0.; bool bInteger = true;
 
 	#define DL_RAW(T, Name) Band.Type = Name; Band.Type_Size = sizeof(T);\
-		Min = (double)std::numeric_limits<T>::lowest(); Max = (double)std::numeric_limits<T>::max();\
+		Min = (double)(std::numeric_limits<T>::lowest)(); Max = (double)(std::numeric_limits<T>::max)();\
 		Band.Get_Row = [pGrid](int Row, char *Buffer) { DL_Get_Row_Raw<T>(pGrid, Row, Buffer); }
 
 	switch( bNative ? pGrid->Get_Type() : SG_DATATYPE_Undefined )
@@ -130,8 +130,8 @@ SDL_Input_Band DL_Input_Band(const CSG_Grid *pGrid, bool bNative, std::string *J
 
 		if( bInteger )   // only values the type can hold
 		{
-			Lo = std::max(Min, std::ceil (Lo));
-			Hi = std::min(Max, std::floor(Hi));
+			Lo = (std::max)(Min, std::ceil (Lo));
+			Hi = (std::min)(Max, std::floor(Hi));
 		}
 
 		if( std::isfinite(Lo) && std::isfinite(Hi) && Lo <= Hi )

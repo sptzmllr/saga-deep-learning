@@ -843,13 +843,13 @@ static bool DL_Send_Input(CDL_Process &Process, const SDL_Input &Input)
 
 		if( Row_Size == 0 ) { continue; }
 
-		int nChunk = (int)std::max((size_t)1, ((size_t)1 << 20) / Row_Size);
+		int nChunk = (int)(std::max)((size_t)1, ((size_t)1 << 20) / Row_Size);
 
 		Buffer.resize((size_t)nChunk * Row_Size);
 
 		for(int y=0; y<Input.nRows; y+=nChunk)
 		{
-			int n = std::min(nChunk, Input.nRows - y);
+			int n = (std::min)(nChunk, Input.nRows - y);
 
 			for(int i=0; i<n; i++)
 			{
