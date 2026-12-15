@@ -26,6 +26,7 @@ jobs:
         include:
           - name : Debian sid
             image: debian:sid
+            test : true
             setup: |
               apt-get update
               apt-get install -y --no-install-recommends cmake g++ make libsaga-dev
@@ -76,6 +77,46 @@ jobs:
           name: ${{ env.ARCHIVE }}
           path: ${{ env.ARCHIVE }}.tar.gz
           if-no-files-found: error
+
+      #-----------------------------------------------------
+      # smoke tests with saga_cmd (Debian only): the built library goes into
+      # SAGA's tool library folder, the tests download their data from the
+      # test data repository; uv, Python, packages, model weights and test
+      # data are cached between runs, PyTorch comes as CPU build
+      - name: Install saga_cmd, the built library and uv
+        if: matrix.test
+        run: |
+          apt-get install -y --no-install-recommends saga curl ca-certificates
+          TLB="$(dirname "$(find /usr/lib -path '*saga*' -name 'libio_gdal.so' | head -1)")"
+          echo "SAGA tool libraries: $TLB"
+          cp "$(find build -name 'libdeep_learning.so' | head -1)" "$TLB/"
+          curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+          saga_cmd deep_learning > /dev/null || { echo "saga_cmd does not find the library"; exit 1; }
+
+      - name: Cache uv, Python, model weights and test data
+        if: matrix.test
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache
+            .local
+          key: tests-${{ runner.os }}-${{ hashFiles('models/*/*.json', 'tests/*.sh') }}
+          restore-keys: tests-${{ runner.os }}-
+
+      - name: Smoke tests
+        if: matrix.test
+        env:
+          XDG_CACHE_HOME: ${{ github.workspace }}/.cache        # uv, model weights, test data
+          XDG_DATA_HOME : ${{ github.workspace }}/.local        # Python installed by uv
+          UV_INDEX      : pytorch-cpu=https://download.pytorch.org/whl/cpu
+        run: |
+          status=0
+          for test in tests/*.sh; do
+            echo "::group::$test"
+            bash "$test" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
 
   #-------------------------------------------------------
   # gh is not available in the distribution containers
