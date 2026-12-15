@@ -160,6 +160,14 @@ CDL_Compare::CDL_Compare(void)
 		PARAMETER_OUTPUT_OPTIONAL
 	);
 
+	Parameters.Add_FilePath("",
+		"REPORT_FILE", _TL("Report File"),
+		_TL("Saves the report as table (e.g. *.csv, *.txt), also when the comparison fails. Outputs of a failed tool are not saved by saga_cmd, this file is."),
+		CSG_String::Format("%s (*.csv)|*.csv|%s (*.txt)|*.txt|%s|*.*",
+			_TL("Comma Separated Values"), _TL("Text"), _TL("All Files")
+		), NULL, true
+	);
+
 	//-----------------------------------------------------
 	Parameters.Add_Choice("",
 		"MODE"       , _TL("Floating Point Values"),
@@ -412,6 +420,13 @@ bool CDL_Compare::On_Execute(void)
 		(long long)nIdentical, _TL("identical"), nCells > 0 ? 100. * nIdentical / nCells : 0.,
 		(long long)nDifferent, _TL("different"), (long long)nFailed_Total, _TL("beyond the tolerance")
 	);
+
+	CSG_String File = Parameters("REPORT_FILE")->asString();
+
+	if( !File.is_Empty() && !pReport->Save(File) )
+	{
+		Message_Fmt("\n%s: %s", _TL("failed to save the report"), File.c_str());
+	}
 
 	if( nFailed_Total > 0 )
 	{

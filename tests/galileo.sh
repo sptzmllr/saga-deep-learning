@@ -23,6 +23,8 @@
 #                e.g. "-MODE=1 -DIGITS=5" or "-MODE=2 -MAX_ULP=4"
 #   EXPECTED_OUT keep the outputs there, named and arranged for the test data
 #                repository (to create or renew the expected results)
+#   REPORTS      where the comparison reports of failed comparisons go
+#                (default: test-reports in the current directory)
 
 set -euo pipefail
 
@@ -35,6 +37,7 @@ TESTDATA="${TESTDATA:-${XDG_CACHE_HOME:-$HOME/.cache}/saga-deep-learning/testdat
 SIZES="${SIZES:-0 1 2}"
 COMPARE="${COMPARE:--MODE=0}"
 EXPECTED_OUT="${EXPECTED_OUT:-}"
+REPORTS="${REPORTS:-test-reports}"
 
 NAMES=(nano tiny base)
 
@@ -73,7 +76,7 @@ run() {
 	echo "running Galileo $name on $CASE"
 
 	local status=0
-	"$SAGA_CMD" deep_learning 20 \
+	"$SAGA_CMD" --flags=q deep_learning 20 \
 		-S2="$(join "${S2[@]}")" \
 		-S1="$(join "${S1[@]}")" \
 		-EMBEDDINGS="$out" \
@@ -125,11 +128,15 @@ run() {
 	local compared="$OUT/compare_$name.log" status_compare=0
 
 	# shellcheck disable=SC2086   # COMPARE holds several options
-	"$SAGA_CMD" deep_learning 3 -RESULT="$out" -EXPECTED="$expected" $COMPARE > "$compared" 2>&1 || status_compare=$?
+	"$SAGA_CMD" --flags=q deep_learning 3 -RESULT="$out" -EXPECTED="$expected" $COMPARE \
+		-REPORT_FILE="$OUT/compare_$name.csv" > "$compared" 2>&1 || status_compare=$?
 
 	if [ "$status_compare" -ne 0 ]; then
-		echo "FAIL ($name): $info; differs from the expected result ($COMPARE)"
-		echo "---- comparison ----"; cat "$compared"; echo "--------------------"
+		mkdir -p "$REPORTS"
+		cp "$compared" "$REPORTS/galileo_${name}_compare.log"
+		[ -s "$OUT/compare_$name.csv" ] && cp "$OUT/compare_$name.csv" "$REPORTS/galileo_${name}_compare.csv"
+		echo "FAIL ($name): $info; differs from the expected result ($COMPARE), report: $REPORTS/galileo_${name}_compare.csv"
+		echo "---- comparison (summary) ----"; grep -Ev "^\s*$" "$compared" | grep -E "\(float|\(integer|compared:|differ" || cat "$compared"; echo "------------------------------"
 		return 1
 	fi
 
