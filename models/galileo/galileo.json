@@ -1,0 +1,150 @@
+{
+	"schema_version": 1,
+
+	"name"    : "Galileo",
+	"authors" : "G. Tseng, A. Fuller, M. Reil, H. Herzog, P. Beukema, F. Bastani, J.R. Green, E. Shelhamer, H. Kerner, D. Rolnick; NASA Harvest, Ai2, McGill, Mila",
+	"homepage": "https://github.com/nasaharvest/galileo",
+	"license" : "MIT",
+
+	"references": [
+		{
+			"kind"   : "paper",
+			"authors": "Tseng, G., Fuller, A., Reil, M., Herzog, H., Beukema, P., Bastani, F., Green, J.R., Shelhamer, E., Kerner, H., Rolnick, D.",
+			"year"   : "2025",
+			"title"  : "Galileo: Learning Global & Local Features of Many Remote Sensing Modalities",
+			"where"  : "arXiv preprint (cs.CV)",
+			"doi"    : "10.48550/arXiv.2502.09356"
+		},
+		{ "kind": "website", "url": "https://github.com/nasaharvest/galileo"       , "text": "Galileo on GitHub" },
+		{ "kind": "website", "url": "https://huggingface.co/nasaharvest/galileo"   , "text": "Galileo weights on Hugging Face" }
+	],
+
+	"requirements": [ "einops", "numpy" ],
+
+	"input": {
+		"bands"     : [ "Sentinel-1 VV, VH (dB)", "Sentinel-2 B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12 (L1C, 0 to 10000)" ],
+		"resolution": "10 m",
+		"time"      : "monthly composites, up to 24 months"
+	},
+
+	"resources": [
+		{
+			"id"      : "code",
+			"name"    : "Model code (single_file_galileo.py)",
+			"kind"    : "code",
+			"source"  : "github",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "0f0b5b95ac81acef4b74cf4686dc877202f4541b",
+			"path"    : "single_file_galileo.py",
+			"sha256"  : "a94a2c1ee6ce541a2b09dcdaab6b5b3bd4edbee6b0108aa8a01bfe7a6395888d",
+			"date"    : "2026-12-15",
+			"load"    : "exec",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "normalization",
+			"name"    : "Normalization statistics of the pretraining data",
+			"kind"    : "data",
+			"source"  : "github",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "0f0b5b95ac81acef4b74cf4686dc877202f4541b",
+			"path"    : "config/normalization.json",
+			"sha256"  : "baea3828a8750e0b570cb2fad5cd30bb249f1f001988d842cc4246860e799ff3",
+			"date"    : "2026-12-15",
+			"format"  : "json",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "nano_config",
+			"name"    : "Configuration, nano",
+			"kind"    : "config",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/nano/config.json",
+			"sha256"  : "026d7bffd61ddf5c69cc7b173dccab01a2a55e1ea511fe3b34409e33a711daa9",
+			"date"    : "2026-12-14",
+			"format"  : "json",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "nano_encoder",
+			"name"    : "Weights, encoder nano",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/nano/encoder.pt",
+			"sha256"  : "eab6acacf527886a508a555bc24efe4b4a2cf91b162e84cd1c4a1807e942180c",
+			"size"    : "4 MB",
+			"date"    : "2026-12-14",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "tiny_config",
+			"name"    : "Configuration, tiny",
+			"kind"    : "config",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/tiny/config.json",
+			"sha256"  : "b386009a7c3ba7b537dffe81eb6b051a2d246f37e726247192355495119608c3",
+			"date"    : "2026-12-14",
+			"format"  : "json",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "tiny_encoder",
+			"name"    : "Weights, encoder tiny",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/tiny/encoder.pt",
+			"sha256"  : "b0d7172a9bac1cdaf5f3294abf3797b3239a7fdde2747aa666049a1509785ebc",
+			"size"    : "23 MB",
+			"date"    : "2026-12-14",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "base_config",
+			"name"    : "Configuration, base",
+			"kind"    : "config",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/base/config.json",
+			"sha256"  : "e405397099b02d0c1244e80e74d4b0584b6a35b06f53828ebacf3e75c0c4bcf6",
+			"date"    : "2026-12-14",
+			"format"  : "json",
+			"license" : "MIT"
+		},
+		{
+			"id"      : "base_encoder",
+			"name"    : "Weights, encoder base",
+			"kind"    : "weights",
+			"source"  : "huggingface",
+			"repo"    : "nasaharvest/galileo",
+			"track"   : "main",
+			"revision": "f039dd5dde966a931baeda47eb680fa89b253e4e",
+			"path"    : "models/base/encoder.pt",
+			"sha256"  : "935f4912f08483d052d69d8e96518f52ef6827fe718a435cb5536fd9bb7737a7",
+			"size"    : "346 MB",
+			"date"    : "2026-12-14",
+			"format"  : "pytorch state dict",
+			"load"    : "weights_only",
+			"license" : "MIT"
+		}
+	]
+}
