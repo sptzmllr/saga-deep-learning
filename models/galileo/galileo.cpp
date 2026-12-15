@@ -277,7 +277,14 @@ bool CDL_Galileo::On_Execute(void)
 		{
 			CSG_Grids *pGrids = SG_Create_Grids();
 
-			_Get_Embeddings(pGrids, (t + 1) * nDims, nDims, CSG_String::Format("%s %02d", _TL("Galileo Embeddings, Month"), t + 1));
+			// calendar month of this step: the choice lists January to December
+			int Month = (Parameters("START_MONTH")->asChoice()->Get_Data().asInt() - 1 + t) % 12 + 1;
+
+			CSG_String Name = CSG_String::Format("%s, %s (%s %d)", _TL("Galileo Embeddings"),
+				Parameters("START_MONTH")->asChoice()->Get_Item(Month - 1), _TL("step"), t + 1
+			);
+
+			_Get_Embeddings(pGrids, (t + 1) * nDims, nDims, Name, Month, t + 1);
 
 			pMonthly->Add_Item(pGrids);
 		}
@@ -289,13 +296,41 @@ bool CDL_Galileo::On_Execute(void)
 }
 
 //---------------------------------------------------------
-bool CDL_Galileo::_Get_Embeddings(CSG_Grids *pGrids, int First, int nDims, const CSG_String &Name)
+bool CDL_Galileo::_Get_Embeddings(CSG_Grids *pGrids, int First, int nDims, const CSG_String &Name, int Month, int Step)
 {
-	if( !pGrids || !pGrids->Create(Get_System(), nDims, 1., SG_DATATYPE_Float) )
+	// attributes: the embedding dimension as Z, its name, and for monthly
+	// embeddings the calendar month and time step of the whole collection
+	CSG_Table Attributes;
+
+	Attributes.Add_Field("Dimension", SG_DATATYPE_Int   );
+	Attributes.Add_Field("Name"     , SG_DATATYPE_String);
+
+	if( Step > 0 )
 	{
-		return( false );
+		Attributes.Add_Field("Month", SG_DATATYPE_Int);
+		Attributes.Add_Field("Step" , SG_DATATYPE_Int);
 	}
 
+	for(int d=0; d<nDims; d++)
+	{
+		CSG_Table_Record *pRecord = Attributes.Add_Record();
+
+		pRecord->Set_Value(0, d + 1);
+		pRecord->Set_Value(1, CSG_String::Format("E%03d", d + 1));
+
+		if( Step > 0 )
+		{
+			pRecord->Set_Value(2, Month);
+			pRecord->Set_Value(3, Step );
+		}
+	}
+
+	if( !pGrids || !pGrids->Create(Get_System(), Attributes, 0, SG_DATATYPE_Float, true) || pGrids->Get_NZ() != nDims )
+	{
+		Error_Set(_TL("failed to create the embeddings' grid collection")); return( false );
+	}
+
+	pGrids->Set_Z_Name_Field(1);
 	pGrids->Set_Name(Name);
 
 	for(int d=0; d<nDims && Process_Get_Okay(); d++)

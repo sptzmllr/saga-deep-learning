@@ -33,7 +33,7 @@ protected:
 
 private:
 
-	bool                _Get_Embeddings         (CSG_Grids *pGrids, int First, int nDims, const CSG_String &Name);
+	bool                _Get_Embeddings         (CSG_Grids *pGrids, int First, int nDims, const CSG_String &Name, int Month = 0, int Step = 0);
 
 };
 
