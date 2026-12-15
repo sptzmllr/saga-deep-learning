@@ -12,7 +12,7 @@
 			"authors": "Tseng, G., Fuller, A., Reil, M., Herzog, H., Beukema, P., Bastani, F., Green, J.R., Shelhamer, E., Kerner, H., Rolnick, D.",
 			"year"   : "2025",
 			"title"  : "Galileo: Learning Global & Local Features of Many Remote Sensing Modalities",
-			"where"  : "Computer Vision and Pattern Recognition",
+			"where"  : "arXiv preprint (cs.CV)",
 			"doi"    : "10.48550/arXiv.2502.09356"
 		},
 		{ "kind": "website", "url": "https://github.com/nasaharvest/galileo"       , "text": "Galileo on GitHub" },
