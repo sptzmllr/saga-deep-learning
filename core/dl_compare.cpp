@@ -135,7 +135,9 @@ CDL_Compare::CDL_Compare(void)
 		"NoData has to be the same in both. The report lists per grid the number of differing cells, "
 		"the largest absolute and relative differences and ULP distances, how the ULP distances are "
 		"distributed, and how many differing values differ only in the mantissa (rounding) or also in "
-		"the exponent or sign. The first differing cells are listed in the messages.\n"
+		"the exponent or sign. Exponent and sign are counted only for values beyond the tolerance: "
+		"a value close to zero or to a power of two changes them with a tiny difference. "
+		"The first differing cells are listed in the messages.\n"
 		"\n"
 		"Results of different machines are rarely bit identical: summation order, threads, the CPU's "
 		"vector instructions and library versions change the last bits."
@@ -267,17 +269,17 @@ bool CDL_Compare::On_Execute(void)
 	pReport->Add_Field("IDENTICAL" , SG_DATATYPE_Long  );   // bit identical or same NoData
 	pReport->Add_Field("DIFFERENT" , SG_DATATYPE_Long  );   // any difference in value
 	pReport->Add_Field("NODATA"    , SG_DATATYPE_Long  );   // NoData in one only
-	pReport->Add_Field("MAX_ABS"   , SG_DATATYPE_Double);
-	pReport->Add_Field("MAX_REL"   , SG_DATATYPE_Double);
-	pReport->Add_Field("MAX_ULP"   , SG_DATATYPE_Double);   // double: ULP distances of float64 can exceed int64
+	pReport->Add_Field("MAX_ABS"   , SG_DATATYPE_String);   // strings in scientific notation, the table
+	pReport->Add_Field("MAX_REL"   , SG_DATATYPE_String);   // files would cut doubles to 6 decimals
+	pReport->Add_Field("MAX_ULP"   , SG_DATATYPE_String);   // ULP distances of float64 can exceed int64
 	pReport->Add_Field("ULP_1"     , SG_DATATYPE_Long  );
 	pReport->Add_Field("ULP_2_4"   , SG_DATATYPE_Long  );
 	pReport->Add_Field("ULP_5_16"  , SG_DATATYPE_Long  );
 	pReport->Add_Field("ULP_17_256", SG_DATATYPE_Long  );
 	pReport->Add_Field("ULP_MORE"  , SG_DATATYPE_Long  );
 	pReport->Add_Field("MANTISSA"  , SG_DATATYPE_Long  );   // differing values with differences in the mantissa only
-	pReport->Add_Field("EXPONENT"  , SG_DATATYPE_Long  );   // ... also in the exponent
-	pReport->Add_Field("SIGN"      , SG_DATATYPE_Long  );   // ... in the sign
+	pReport->Add_Field("EXPONENT"  , SG_DATATYPE_Long  );   // ... also in the exponent, counted only beyond the tolerance
+	pReport->Add_Field("SIGN"      , SG_DATATYPE_Long  );   // ... in the sign, counted only beyond the tolerance
 	pReport->Add_Field("FAILED"    , SG_DATATYPE_Long  );   // differences beyond what is allowed
 
 	//-----------------------------------------------------
@@ -345,16 +347,18 @@ bool CDL_Compare::On_Execute(void)
 
 				nULP[ULP <= 1 ? 0 : ULP <= 4 ? 1 : ULP <= 16 ? 2 : ULP <= 256 ? 3 : 4]++;
 
-				DL_Compare::SBits Bits = bFloat ? DL_Compare::Bit_Diff((float)a, (float)b) : DL_Compare::Bit_Diff(a, b);
-
-				if     ( Bits.Sign     ) { nSign    ++; }
-				else if( Bits.Exponent ) { nExponent++; }
-				else                     { nMantissa++; }
-
 				bool bFail = bInteger
 					|| Mode == MODE_EXACT
 					|| (Mode == MODE_DIGITS && !DL_Compare::is_Close(a, b, Digits, Abs_Tol))
 					|| (Mode == MODE_ULP    && ULP > (uint64_t)Max_ULP);
+
+				// a value crossing zero or a power of two changes sign or exponent with
+				// a tiny difference, so these count only where the difference fails
+				DL_Compare::SBits Bits = bFloat ? DL_Compare::Bit_Diff((float)a, (float)b) : DL_Compare::Bit_Diff(a, b);
+
+				if     ( !Bits.Sign && !Bits.Exponent ) { nMantissa++; }
+				else if( bFail && Bits.Sign           ) { nSign    ++; }
+				else if( bFail                        ) { nExponent++; }
 
 				if( bFail )
 				{
@@ -376,9 +380,9 @@ bool CDL_Compare::On_Execute(void)
 		Record.Set_Value(F_IDENTICAL , (double)nIdentical      );
 		Record.Set_Value(F_DIFFERENT , (double)nDifferent      );
 		Record.Set_Value(F_NODATA    , (double)nNoData         );
-		Record.Set_Value(F_MAX_ABS   , Max_Abs                 );
-		Record.Set_Value(F_MAX_REL   , Max_Rel                 );
-		Record.Set_Value(F_MAX_ULP   , Max_ULP_Found           );
+		Record.Set_Value(F_MAX_ABS   , CSG_String::Format("%.4e", Max_Abs      ));
+		Record.Set_Value(F_MAX_REL   , CSG_String::Format("%.4e", Max_Rel      ));
+		Record.Set_Value(F_MAX_ULP   , CSG_String::Format("%.0f", Max_ULP_Found));
 		Record.Set_Value(F_ULP_1     , (double)nULP[0]         );
 		Record.Set_Value(F_ULP_2_4   , (double)nULP[1]         );
 		Record.Set_Value(F_ULP_5_16  , (double)nULP[2]         );
@@ -404,12 +408,12 @@ bool CDL_Compare::On_Execute(void)
 
 		if( r.asLong(F_DIFFERENT) + r.asLong(F_NODATA) > 0 || CSG_String(r.asString(F_TYPE)).Cmp("system") == 0 )
 		{
-			Message_Fmt("\n%d %s (%s): %lld %s, NoData %lld, max. abs. %g, rel. %g, ULP %.0f [1: %lld, 2-4: %lld, 5-16: %lld, 17-256: %lld, more: %lld], %s %lld/%lld/%lld, %s %lld",
+			Message_Fmt("\n%d %s (%s): %lld %s, NoData %lld, max. abs. %s, rel. %s, ULP %s [1: %lld, 2-4: %lld, 5-16: %lld, 17-256: %lld, more: %lld], %s %lld/%lld/%lld, %s %lld",
 				r.asInt(F_BAND), r.asString(F_NAME), r.asString(F_TYPE),
 				(long long)r.asLong(F_DIFFERENT), _TL("different"), (long long)r.asLong(F_NODATA),
-				r.asDouble(F_MAX_ABS), r.asDouble(F_MAX_REL), r.asDouble(F_MAX_ULP),
+				r.asString(F_MAX_ABS), r.asString(F_MAX_REL), r.asString(F_MAX_ULP),
 				(long long)r.asLong(F_ULP_1), (long long)r.asLong(F_ULP_2_4), (long long)r.asLong(F_ULP_5_16), (long long)r.asLong(F_ULP_17_256), (long long)r.asLong(F_ULP_MORE),
-				_TL("mantissa/exponent/sign"), (long long)r.asLong(F_MANTISSA), (long long)r.asLong(F_EXPONENT), (long long)r.asLong(F_SIGN),
+				_TL("mantissa/exponent/sign (beyond tolerance)"), (long long)r.asLong(F_MANTISSA), (long long)r.asLong(F_EXPONENT), (long long)r.asLong(F_SIGN),
 				_TL("failed"), (long long)r.asLong(F_FAILED)
 			);
 		}

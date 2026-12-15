@@ -13,14 +13,16 @@
 #
 # If the test data has expected results (expected/embeddings_<size>.sg-gds-z),
 # the outputs are compared with them by the Compare Results tool (deep_learning 3),
-# bit identical by default.
+# within 4 significant digits or 1e-4 absolute by default.
 #
 # Environment:
 #   SAGA_CMD     saga_cmd to use (default: saga_cmd from PATH)
 #   TESTDATA     where to keep the downloads (default: ~/.cache/saga-deep-learning/testdata)
 #   SIZES        model sizes to test (default: "0 1 2")
-#   COMPARE      options of the comparison (default: "-MODE=0", bit identical),
-#                e.g. "-MODE=1 -DIGITS=5" or "-MODE=2 -MAX_ULP=4"
+#   COMPARE      options of the comparison (default: "-MODE=1 -DIGITS=4 -ABS_TOL=1e-4",
+#                from the first runs on GitHub against expected results made on
+#                another machine: max. abs. differences nano 2.8e-6, tiny 1.0e-4,
+#                base 3.6e-5), e.g. "-MODE=0" for bit identical
 #   EXPECTED_OUT keep the outputs there, named and arranged for the test data
 #                repository (to create or renew the expected results)
 #   REPORTS      where the comparison reports of failed comparisons go
@@ -35,7 +37,7 @@ CASE="models/galileo/venner-moor_50x50_2025"
 SAGA_CMD="${SAGA_CMD:-saga_cmd}"
 TESTDATA="${TESTDATA:-${XDG_CACHE_HOME:-$HOME/.cache}/saga-deep-learning/testdata}"
 SIZES="${SIZES:-0 1 2}"
-COMPARE="${COMPARE:--MODE=0}"
+COMPARE="${COMPARE:--MODE=1 -DIGITS=4 -ABS_TOL=1e-4}"
 EXPECTED_OUT="${EXPECTED_OUT:-}"
 REPORTS="${REPORTS:-test-reports}"
 
