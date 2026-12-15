@@ -27,7 +27,7 @@
 set -euo pipefail
 
 REPO="jspitzmueller/saga-deep-learning"
-REVISION="82ee5324094ab794795ce3db5caa95a4f76c13a8"
+REVISION="6193c96a17f14ac639fca739c1f7fa8d5b258174"
 CASE="models/galileo/venner-moor_50x50_2025"
 
 SAGA_CMD="${SAGA_CMD:-saga_cmd}"
