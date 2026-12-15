@@ -11,10 +11,18 @@
 #   tests/galileo.sh                      nano, tiny and base
 #   SIZES="0 1" tests/galileo.sh          only nano and tiny (0 nano, 1 tiny, 2 base)
 #
+# If the test data has expected results (expected/embeddings_<size>.sg-gds-z),
+# the outputs are compared with them by the Compare Results tool (deep_learning 3),
+# bit identical by default.
+#
 # Environment:
 #   SAGA_CMD     saga_cmd to use (default: saga_cmd from PATH)
 #   TESTDATA     where to keep the downloads (default: ~/.cache/saga-deep-learning/testdata)
 #   SIZES        model sizes to test (default: "0 1 2")
+#   COMPARE      options of the comparison (default: "-MODE=0", bit identical),
+#                e.g. "-MODE=1 -DIGITS=5" or "-MODE=2 -MAX_ULP=4"
+#   EXPECTED_OUT keep the outputs there, named and arranged for the test data
+#                repository (to create or renew the expected results)
 
 set -euo pipefail
 
@@ -25,6 +33,8 @@ CASE="models/galileo/venner-moor_50x50_2025"
 SAGA_CMD="${SAGA_CMD:-saga_cmd}"
 TESTDATA="${TESTDATA:-${XDG_CACHE_HOME:-$HOME/.cache}/saga-deep-learning/testdata}"
 SIZES="${SIZES:-0 1 2}"
+COMPARE="${COMPARE:--MODE=0}"
+EXPECTED_OUT="${EXPECTED_OUT:-}"
 
 NAMES=(nano tiny base)
 
@@ -88,7 +98,42 @@ run() {
 		return 1
 	fi
 
-	echo "PASS ($name): $(grep -Eo "Galileo $name, [0-9]+ dimensions" "$log"), $(grep -Eo "total execution time: [0-9]+ milliseconds \([^)]*\)" "$log")"
+	local info
+	info="$(grep -Eo "Galileo $name, [0-9]+ dimensions" "$log"), $(grep -Eo "total execution time: [0-9]+ milliseconds \([^)]*\)" "$log")"
+
+	if [ -n "$EXPECTED_OUT" ]; then
+		mkdir -p "$EXPECTED_OUT/$CASE/expected"
+		cp "$out" "$EXPECTED_OUT/$CASE/expected/embeddings_$name.sg-gds-z"
+	fi
+
+	#------------------------------------------------------
+	# comparison with the expected result, if the test data has one
+	local expected="$DATA/expected/embeddings_$name.sg-gds-z"
+
+	if [ ! -s "$expected" ]; then
+		mkdir -p "$DATA/expected"
+		curl -fsSL --retry 3 -o "$expected.part" \
+			"https://huggingface.co/datasets/$REPO/resolve/$REVISION/$CASE/expected/embeddings_$name.sg-gds-z" 2>/dev/null \
+			&& mv "$expected.part" "$expected" || rm -f "$expected.part"
+	fi
+
+	if [ ! -s "$expected" ]; then
+		echo "PASS ($name): $info; no expected result in the test data, not compared"
+		return 0
+	fi
+
+	local compared="$OUT/compare_$name.log" status_compare=0
+
+	# shellcheck disable=SC2086   # COMPARE holds several options
+	"$SAGA_CMD" deep_learning 3 -RESULT="$out" -EXPECTED="$expected" $COMPARE > "$compared" 2>&1 || status_compare=$?
+
+	if [ "$status_compare" -ne 0 ]; then
+		echo "FAIL ($name): $info; differs from the expected result ($COMPARE)"
+		echo "---- comparison ----"; cat "$compared"; echo "--------------------"
+		return 1
+	fi
+
+	echo "PASS ($name): $info; $(grep -Eo "[0-9]+ identical \([0-9.]+ %\)" "$compared" | head -1) ($COMPARE)"
 }
 
 #----------------------------------------------------------
