@@ -107,11 +107,20 @@ CDL_Galileo::CDL_Galileo(void)
 		), 0
 	);
 
-	Parameters.Add_Int("MODEL",
+	CSG_Parameter_Choice *pMonths = Parameters.Add_Choice("MODEL",
 		"START_MONTH"   , _TL("First Month"),
-		_TL("Calendar month of the first time step (1 = January); the following ones are consecutive months."),
-		1, 1, true, 12, true
-	);
+		_TL("Calendar month of the first time step; the following ones are consecutive months."),
+		""
+	)->asChoice();
+
+	CSG_DateTime dt("2025-01-01");
+	for( int m=CSG_DateTime::Month::Jan; m<=CSG_DateTime::Month::Dec; m++ )
+	{
+		dt.Set_Month(m);
+		pMonths->Add_Item( dt.Format("%B").c_str(), CSG_String::Format("%d",dt.Get_Month(false)));
+	}
+	pMonths->Set_Value(0);
+	
 
 	Parameters.Add_Choice("MODEL",
 		"GROUPS"        , _TL("Tokens"),
@@ -231,7 +240,7 @@ bool CDL_Galileo::On_Execute(void)
 	Add_JSON( Params, "groups"     , Groups[Parameters("GROUPS")->asInt()]       );
 	Add_JSON( Params, "timesteps"  , nMonths                                     );
 	Add_JSON( Params, "s1"         , bS1                                         );
-	Add_JSON( Params, "start_month", Parameters("START_MONTH")->asInt()          );
+	Add_JSON( Params, "start_month", Parameters("START_MONTH")->asChoice()->Get_Data().asInt());
 	Add_JSON( Params, "per_time"   , bMonthly                                    );
 	Add_JSON( Params, "batch_size" , Parameters("BATCH_SIZE" )->asInt()          );
 
