@@ -91,7 +91,8 @@ jobs:
           echo "SAGA tool libraries: $TLB"
           cp "$(find build -name 'libdeep_learning.so' | head -1)" "$TLB/"
           curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
-          saga_cmd deep_learning > /dev/null || { echo "saga_cmd does not find the library"; exit 1; }
+          # without a tool, saga_cmd lists the library's tools (and exits with an error)
+          saga_cmd deep_learning 2>&1 | tee tools.txt | grep -q "Galileo" || { cat tools.txt; echo "saga_cmd does not find the library"; exit 1; }
 
       - name: Cache uv, Python, model weights and test data
         if: matrix.test
