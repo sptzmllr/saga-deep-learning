@@ -49,7 +49,8 @@ CDL_Galileo::CDL_Galileo(void)
 		"subtract it from such data yourself. Level-2A works too, but differs from what the model has "
 		"seen. Per month, the pretraining data took a cloud and shadow masked mosaic with the least "
 		"cloudy scenes on top. Sentinel-1 (optional): VV and VH backscatter in dB, in the pretraining "
-		"data the median of the month. All at 10 m. "
+		"data the median of the month. All at 10 m. Galileo takes up to 24 time steps, but was "
+		"pretrained on sequences of up to 12, so one year per run is closest to its training. "
 		"Missing values (clouds, gaps, a month without data as a collection of NoData) are masked and "
 		"do not enter the embedding.\n"
 		"\n"
@@ -185,6 +186,13 @@ bool CDL_Galileo::On_Execute(void)
 	if( bS1 && pS1->Get_Item_Count() != nMonths )
 	{
 		Error_Fmt("%s (%d / %d)", _TL("Sentinel-1 and Sentinel-2 need the same number of months"), pS1->Get_Item_Count(), nMonths); return( false );
+	}
+
+	if( nMonths > 12 )   // the model takes up to 24, but was pretrained on up to 12
+	{
+		Message_Fmt("\n%s: %d\n%s\n", _TL("Months"), nMonths,
+			_TL("Galileo was pretrained on sequences of up to 12 time steps. Longer series work, but are outside of what the model has seen; consider one run per year.")
+		);
 	}
 
 	if( fabs(Get_Cellsize() - 10.) > 0.01 )   // assumes metres, just a hint
