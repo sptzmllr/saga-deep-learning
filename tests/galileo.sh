@@ -4,7 +4,7 @@
 # tests/galileo.sh - smoke test of the Galileo Embeddings tool (deep_learning 20)
 #
 # Downloads the 50 x 50 test crop of the Venner Moor (12 months of Sentinel-1
-# and Sentinel-2) from the test data repository at a fixed revision, runs the
+# and Sentinel-2) with tests/download.sh (files and checksums: tests/testdata.json), runs the
 # tool with saga_cmd for each model size and checks that it succeeds and
 # writes its output.
 #
@@ -30,8 +30,6 @@
 
 set -euo pipefail
 
-REPO="jspitzmueller/saga-deep-learning"
-REVISION="6193c96a17f14ac639fca739c1f7fa8d5b258174"
 CASE="models/galileo/venner-moor_50x50_2025"
 
 SAGA_CMD="${SAGA_CMD:-saga_cmd}"
@@ -43,23 +41,15 @@ REPORTS="${REPORTS:-test-reports}"
 
 NAMES=(nano tiny base)
 
-DATA="$TESTDATA/$REVISION/$CASE"
-mkdir -p "$DATA"
+DATA="$TESTDATA/$CASE"
 
 #----------------------------------------------------------
-# test data, downloaded once per revision
+# test data
+TESTDATA="$TESTDATA" "$(dirname "$0")/download.sh" "$CASE/"
+
 S2=() ; S1=()
 
 for month in 01 02 03 04 05 06 07 08 09 10 11 12; do
-	for sensor in S2 S1; do
-		file="${sensor}_2025_${month}.tif"
-		if [ ! -s "$DATA/$file" ]; then
-			echo "downloading $file"
-			curl -fsSL --retry 3 -o "$DATA/$file.part" \
-				"https://huggingface.co/datasets/$REPO/resolve/$REVISION/$CASE/$file"
-			mv "$DATA/$file.part" "$DATA/$file"
-		fi
-	done
 	S2+=("$DATA/S2_2025_$month.tif")
 	S1+=("$DATA/S1_2025_$month.tif")
 done
@@ -113,14 +103,7 @@ run() {
 
 	#------------------------------------------------------
 	# comparison with the expected result, if the test data has one
-	local expected="$DATA/expected/embeddings_$name.sg-gds-z"
-
-	if [ ! -s "$expected" ]; then
-		mkdir -p "$DATA/expected"
-		curl -fsSL --retry 3 -o "$expected.part" \
-			"https://huggingface.co/datasets/$REPO/resolve/$REVISION/$CASE/expected/embeddings_$name.sg-gds-z" 2>/dev/null \
-			&& mv "$expected.part" "$expected" || rm -f "$expected.part"
-	fi
+	local expected="$DATA/expected/embeddings_$name.sg-gds-z"   # if listed in testdata.json
 
 	if [ ! -s "$expected" ]; then
 		echo "PASS ($name): $info; no expected result in the test data, not compared"

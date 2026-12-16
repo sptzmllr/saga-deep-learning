@@ -86,7 +86,7 @@ jobs:
       - name: Install saga_cmd, the built library and uv
         if: matrix.test
         run: |
-          apt-get install -y --no-install-recommends saga curl ca-certificates
+          apt-get install -y --no-install-recommends saga curl ca-certificates jq
           TLB="$(dirname "$(find /usr/lib -path '*saga*' -name 'libio_gdal.so' | head -1)")"
           echo "SAGA tool libraries: $TLB"
           cp "$(find build -name 'libdeep_learning.so' | head -1)" "$TLB/"
@@ -101,7 +101,7 @@ jobs:
           path: |
             .cache
             .local
-          key: tests-${{ runner.os }}-${{ hashFiles('models/*/*.json', 'tests/*.sh') }}
+          key: tests-${{ runner.os }}-${{ hashFiles('models/*/*.json', 'tests/*.sh', 'tests/*.json') }}
           restore-keys: tests-${{ runner.os }}-
 
       - name: Smoke tests
