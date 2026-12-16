@@ -105,15 +105,9 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 		PARAMETER_OUTPUT_OPTIONAL
 	);
 
-	Parameters.Add_Bool("",
-		"PROBS"         , _TL("Class Probabilities"),
-		_TL("Also output the probability of each class."),
-		false
-	);
-
-	Parameters.Add_Grid_List("PROBS",
-		"PROBABILITIES" , _TL("Probabilities"),
-		_TL(""),
+	Parameters.Add_Grids("",
+		"PROBABILITIES" , _TL("Class Probabilities"),
+		_TL("Probability of each class, one grid per class, with the class value and name as attributes."),
 		PARAMETER_OUTPUT_OPTIONAL
 	);
 
@@ -202,8 +196,10 @@ bool CDL_Dynamic_World::On_Execute(void)
 		Bands.push_back(pBand);
 	}
 
-	bool bProbs = Parameters("PROBS")->asBool();
-
+	//-----------------------------------------------------
+	CSG_Grids *pProbabilities = Parameters("PROBABILITIES")->asGrids();   // optional, requested if not NULL
+	
+	bool bProbs = pProbabilities != NULL;
 	CSG_MetaData Params;
 
 	Add_JSON( Params, "device"       , Get_Device()                         );
@@ -226,11 +222,11 @@ bool CDL_Dynamic_World::On_Execute(void)
 	CSG_Grid *pClasses = Parameters("CLASSES")->asGrid();
 
 	pClasses->Set_Name(_TL("Dynamic World"));
-	pClasses->Set_NoData_Value(255);
 
 	Get_Result(0, pClasses);
 
 	_Set_Classes_LUT(pClasses);
+	pClasses->Set_NoData_Value(255);
 
 	CSG_Grid *pConfidence = Parameters("CONFIDENCE")->asGrid();
 
@@ -241,22 +237,11 @@ bool CDL_Dynamic_World::On_Execute(void)
 		Get_Result(1, pConfidence);
 	}
 
-	if( bProbs )
+	if( bProbs && !_Get_Probabilities(pProbabilities) )
 	{
-		CSG_Parameter_Grid_List *pProbabilities = Parameters("PROBABILITIES")->asGridList();
+		Free_Result();
 
-		pProbabilities->Del_Items();
-
-		for(int b=2; b<m_Header.nBands; b++)
-		{
-			CSG_Grid *pGrid = SG_Create_Grid(Get_System(), SG_DATATYPE_Float);
-
-			pGrid->Set_Name(Get_Result_Name(b, CSG_String::Format("%s %d", _TL("Class"), b - 2)));
-
-			Get_Result(b, pGrid);
-
-			pProbabilities->Add_Item(pGrid);
-		}
+		return( false );
 	}
 
 	Free_Result();
@@ -282,4 +267,38 @@ void CDL_Dynamic_World::_Set_Classes_LUT(CSG_Grid *pClasses)
 
 		DataObject_Set_Classification(pClasses, pLUT);
 	}
+}
+
+//---------------------------------------------------------
+// bands 1-11 of the result: one grid per class, attributes
+// are the class value (as Z) and the class name
+bool CDL_Dynamic_World::_Get_Probabilities(CSG_Grids *pProbabilities)
+{
+	CSG_Table Attributes;
+
+	Attributes.Add_Field("Value", SG_DATATYPE_Int   );
+	Attributes.Add_Field("Name" , SG_DATATYPE_String);
+
+	for(int b=2; b<m_Header.nBands; b++)
+	{
+		CSG_Table_Record *pRecord = Attributes.Add_Record();
+
+		pRecord->Set_Value(0, b - 2);
+		pRecord->Set_Value(1, Get_Result_Name(b, CSG_String::Format("%s %d", _TL("Class"), b - 1)));
+	}
+
+	if( !pProbabilities->Create(Get_System(), Attributes, 0, SG_DATATYPE_Float, true) || pProbabilities->Get_NZ() != m_Header.nBands - 2 )
+	{
+		Error_Set(_TL("failed to create the grid collection of class probabilities")); return( false );
+	}
+
+	pProbabilities->Set_Z_Name_Field(1);
+	pProbabilities->Set_Name(_TL("Class Probabilities"));
+
+	for(int b=2; b<m_Header.nBands && Process_Get_Okay(); b++)
+	{
+		Get_Result(b, pProbabilities->Get_Grid_Ptr(b - 2));
+	}
+
+	return( true );
 }

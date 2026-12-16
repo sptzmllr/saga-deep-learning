@@ -35,6 +35,8 @@ private:
 
 	void                _Set_Classes_LUT        (CSG_Grid *pClasses);
 
+	bool 				_Get_Probabilities		(CSG_Grids *pProbabilities);
+
 };
 
 
