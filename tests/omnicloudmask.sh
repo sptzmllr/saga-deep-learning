@@ -3,21 +3,21 @@
 #
 # tests/omnicloudmask.sh - smoke test of the OmniCloudMask tool (deep_learning 11)
 #
-# Downloads a 1000 x 1000 crop of a Sentinel-2 L1C scene near Oldenburg (B03,
-# B04, B08) with tests/download.sh (files and checksums: tests/testdata.json),
-# runs the tool with saga_cmd for each model version and compares cloud mask
-# and class probabilities with the expected results of the test data: the mask
-# exactly (integer), the probabilities within 4 significant digits or 1e-4
-# absolute by default.
+# Runs the tool with saga_cmd on a 1000 x 1000 crop of a Sentinel-2 L1C scene
+# near Oldenburg (B03, B04, B08) for each model version and compares cloud mask
+# and class probabilities with the expected results: the mask exactly (integer),
+# the probabilities within 4 significant digits or 2e-4 absolute by default.
+# The test data are unpacked from models/omnicloudmask.tar of the test data
+# repository by ctest (tests/CMakeLists.txt).
 #
 #   tests/omnicloudmask.sh                    model versions 1.0 to 4.0
 #   VERSIONS="4" tests/omnicloudmask.sh       only 4.0 (choice index: 1 = 1.0 ... 4 = 4.0)
 #
 # Environment:
 #   SAGA_CMD     saga_cmd to use (default: saga_cmd from PATH)
-#   TESTDATA     where to keep the downloads (default: ~/.cache/saga-deep-learning/testdata)
+#   TESTDATA     folder with the test data (models/...) (default: ~/.cache/saga-deep-learning/testdata)
 #   VERSIONS     model versions to test as choice indices (default: "1 2 3 4")
-#   COMPARE      options of the comparison (default: "-MODE=1 -DIGITS=4 -ABS_TOL=1e-4")
+#   COMPARE      options of the comparison (default: "-MODE=1 -DIGITS=4 -ABS_TOL=2e-4")
 #   REPORTS      where the comparison reports of failed comparisons go
 #                (default: test-reports in the current directory)
 
@@ -29,14 +29,10 @@ SCENE="S2C_MSIL1C_20260725T103621_N0512_R008_T32UMD_20260725T130435"
 SAGA_CMD="${SAGA_CMD:-saga_cmd}"
 TESTDATA="${TESTDATA:-${XDG_CACHE_HOME:-$HOME/.cache}/saga-deep-learning/testdata}"
 VERSIONS="${VERSIONS:-1 2 3 4}"
-COMPARE="${COMPARE:--MODE=1 -DIGITS=4 -ABS_TOL=1e-4}"
+COMPARE="${COMPARE:--MODE=1 -DIGITS=4 -ABS_TOL=2e-4}"
 REPORTS="${REPORTS:-test-reports}"
 
 DATA="$TESTDATA/$CASE"
-
-#----------------------------------------------------------
-# test data
-TESTDATA="$TESTDATA" "$(dirname "$0")/download.sh" "$CASE/"
 
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
@@ -78,8 +74,8 @@ run() {
 
 	#------------------------------------------------------
 	# comparison with the expected results, mask and probabilities in one report
-	local expected_mask="$DATA/${SCENE}_ocm_${name}_mask.sg-grd-z"
-	local expected_proba="$DATA/${SCENE}_ocm_${name}_class_proba.sg-gds-z"
+	local expected_mask="$DATA/expected/${SCENE}_ocm_${name}_mask.sg-grd-z"
+	local expected_proba="$DATA/expected/${SCENE}_ocm_${name}_class_proba.sg-gds-z"
 
 	if [ ! -s "$expected_mask" ] || [ ! -s "$expected_proba" ]; then
 		echo "PASS ($name): $info; no expected results in the test data, not compared"

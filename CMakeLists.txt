@@ -111,3 +111,13 @@ install(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_LIBDIR}/saga)
 add_subdirectory(core)
 add_subdirectory(models)
 
+
+#________________________________________
+# smoke tests with saga_cmd and expected results (bash, see tests/), off by default:
+#   cmake -B build -DDL_TESTS=ON && ctest --test-dir build --output-on-failure
+option(DL_TESTS "Smoke tests with saga_cmd (needs bash, the test data are downloaded)" OFF)
+
+if(DL_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
+endif()
