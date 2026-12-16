@@ -26,12 +26,12 @@ public:
 
 protected:
 
-	virtual int         On_Parameters_Enable    (CSG_Parameters *pParameters, CSG_Parameter *pParameter);
-
 	virtual bool        On_Execute              (void);
 
 
 private:
+
+	bool                _Get_Probabilities      (CSG_Grids *pProbabilities);
 
 	void                _Set_Classes_LUT        (CSG_Grid *pClasses);
 
