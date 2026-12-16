@@ -26,6 +26,7 @@ jobs:
         include:
           - name : Debian sid
             image: debian:sid
+            test : true
             setup: |
               apt-get update
               apt-get install -y --no-install-recommends cmake g++ make libsaga-dev
@@ -48,7 +49,7 @@ jobs:
         run: ${{ matrix.setup }}
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.test && '-DDL_TESTS=ON' || '' }}
 
       - name: Build
         run: cmake --build build --parallel
@@ -76,6 +77,59 @@ jobs:
           name: ${{ env.ARCHIVE }}
           path: ${{ env.ARCHIVE }}.tar.gz
           if-no-files-found: error
+
+      #-----------------------------------------------------
+      # smoke tests with saga_cmd and ctest (Debian only, tests/CMakeLists.txt):
+      # the built library goes into SAGA's tool library folder, the test data
+      # come as one tar per model from the test data repository; uv, Python,
+      # packages, model weights and test data are cached between runs,
+      # PyTorch comes as CPU build
+      - name: Install saga_cmd, the built library and uv
+        if: matrix.test
+        run: |
+          apt-get install -y --no-install-recommends saga curl ca-certificates
+          TLB="$(dirname "$(find /usr/lib -path '*saga*' -name 'libio_gdal.so' | head -1)")"
+          echo "SAGA tool libraries: $TLB"
+          cp "$(find build -name 'libdeep_learning.so' | head -1)" "$TLB/"
+          curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+          # without a tool, saga_cmd lists the library's tools (and exits with an error)
+          saga_cmd deep_learning 2>&1 | tee tools.txt | grep -q "Galileo" || { cat tools.txt; echo "saga_cmd does not find the library"; exit 1; }
+
+      # GitHub's runners differ in their CPUs, which changes the last bits of
+      # the results: the CPU is logged to tell machine and code changes apart
+      - name: Machine
+        if: matrix.test
+        run: |
+          CPU="$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | xargs)"
+          AVX512="$(grep -qw avx512f /proc/cpuinfo && echo yes || echo no)"
+          echo "CPU: $CPU, $(nproc) cores, AVX-512: $AVX512"
+          echo "Tests on: $CPU, $(nproc) cores, AVX-512: $AVX512" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache uv, Python, model weights and test data
+        if: matrix.test
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache
+            .local
+          key: tests-${{ runner.os }}-${{ hashFiles('models/*/*.json', 'tests/*') }}
+          restore-keys: tests-${{ runner.os }}-
+
+      - name: Smoke tests
+        if: matrix.test
+        env:
+          XDG_CACHE_HOME: ${{ github.workspace }}/.cache        # uv, model weights, test data
+          XDG_DATA_HOME : ${{ github.workspace }}/.local        # Python installed by uv
+          UV_INDEX      : pytorch-cpu=https://download.pytorch.org/whl/cpu
+        run: ctest --test-dir build --verbose
+
+      - name: Upload test reports
+        if: failure() && matrix.test
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: build/test-reports
+          if-no-files-found: ignore
 
   #-------------------------------------------------------
   # gh is not available in the distribution containers

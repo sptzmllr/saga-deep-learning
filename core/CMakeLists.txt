@@ -9,6 +9,7 @@ target_sources(${PROJECT_NAME} PRIVATE
 	dl_tool_base.cpp   dl_tool_base.h
 	dl_model_run.cpp   dl_model_run.h
 	dl_directory_inference.cpp dl_directory_inference.h
+	dl_compare.cpp     dl_compare.h
 )
 
 # models include "dl_tool_base.h" etc. without path
