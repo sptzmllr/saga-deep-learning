@@ -141,11 +141,11 @@ bool CDL_OmniCloudMask::On_Execute(void)
 	CSG_Grid *pClasses = Parameters("CLASSES")->asGrid();
 
 	pClasses->Set_Name(_TL("Cloud Mask"));
-	pClasses->Set_NoData_Value(255);
 
 	Get_Result(0, pClasses);
 
 	_Set_Classes_LUT(pClasses);
+	pClasses->Set_NoData_Value(255);
 
 	if( bConfidence && !_Get_Probabilities(pProbabilities) )
 	{
