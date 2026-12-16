@@ -59,6 +59,7 @@ endfunction()
 #________________________________________
 dl_testdata(galileo       02e48e89a38953206dadbfd48171b58a52e2a2d5eb51c09e9594cdf43aa6094f)
 dl_testdata(omnicloudmask 03ae882e66af6e84f86da9f5eb646a2bca919ddf2b890a26a48351a49604395a)
+dl_testdata(dynamic_world 740179706cfbd38a52b3503d7d8585a4b2c81568aeaf069fb8e2449a2a2e8ca3)
 
 dl_test(galileo_nano galileo galileo.sh ENV SIZES=0)
 dl_test(galileo_tiny galileo galileo.sh ENV SIZES=1)
@@ -67,3 +68,5 @@ dl_test(galileo_base galileo galileo.sh ENV SIZES=2 LABELS slow)
 foreach(VERSION 1 2 3 4)
 	dl_test(omnicloudmask_${VERSION}-0 omnicloudmask omnicloudmask.sh ENV VERSIONS=${VERSION})
 endforeach()
+
+dl_test(dynamic_world dynamic_world dynamic_world.sh)
