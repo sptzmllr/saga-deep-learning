@@ -7,9 +7,15 @@
 name: check
 
 on:
-  push:
+  push:                      # branches with a pull request run through pull_request
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# a new push to a pull request cancels its older, still running checks
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   embedded-files:
