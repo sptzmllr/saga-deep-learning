@@ -99,7 +99,7 @@ run() {
 		cp "$compared" "$REPORTS/omnicloudmask_${name}_compare.log"
 		[ -s "$report" ] && cp "$report" "$REPORTS/omnicloudmask_${name}_compare.csv"
 		echo "FAIL ($name): $info; differs from the expected results ($COMPARE), report: $REPORTS/omnicloudmask_${name}_compare.csv"
-		echo "---- comparison (summary) ----"; grep -Ev "^\s*$" "$compared" | grep -E "\(float|\(integer|compared:|differ" || cat "$compared"; echo "------------------------------"
+		echo "---- comparison (summary) ----"; grep -Ev "^\s*$" "$compared" | grep -E "\(float|\(integer|compared:|differ|NoData in" || cat "$compared"; echo "------------------------------"
 		return 1
 	fi
 
