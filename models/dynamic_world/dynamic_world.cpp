@@ -154,22 +154,6 @@ CDL_Dynamic_World::CDL_Dynamic_World(void)
 ///////////////////////////////////////////////////////////
 
 //---------------------------------------------------------
-int CDL_Dynamic_World::On_Parameters_Enable(CSG_Parameters *pParameters, CSG_Parameter *pParameter)
-{
-	if( pParameter->Cmp_Identifier("PROBS") )
-	{
-		pParameters->Set_Enabled("PROBABILITIES", pParameter->asBool());
-	}
-
-	return( CDL_Tool_Base::On_Parameters_Enable(pParameters, pParameter) );
-}
-
-
-///////////////////////////////////////////////////////////
-//                                                       //
-///////////////////////////////////////////////////////////
-
-//---------------------------------------------------------
 bool CDL_Dynamic_World::On_Execute(void)
 {
 	double Cellsize = Get_Cellsize();
@@ -223,8 +207,8 @@ bool CDL_Dynamic_World::On_Execute(void)
 
 	pClasses->Set_Name(_TL("Dynamic World"));
 
+	pClasses->Set_NoData_Value(255);
 	Get_Result(0, pClasses);
-
 	_Set_Classes_LUT(pClasses);
 	pClasses->Set_NoData_Value(255);
 
@@ -270,7 +254,7 @@ void CDL_Dynamic_World::_Set_Classes_LUT(CSG_Grid *pClasses)
 }
 
 //---------------------------------------------------------
-// bands 1-11 of the result: one grid per class, attributes
+// bands 2-10 of the result: one grid per class, attributes
 // are the class value (as Z) and the class name
 bool CDL_Dynamic_World::_Get_Probabilities(CSG_Grids *pProbabilities)
 {
@@ -284,7 +268,7 @@ bool CDL_Dynamic_World::_Get_Probabilities(CSG_Grids *pProbabilities)
 		CSG_Table_Record *pRecord = Attributes.Add_Record();
 
 		pRecord->Set_Value(0, b - 2);
-		pRecord->Set_Value(1, Get_Result_Name(b, CSG_String::Format("%s %d", _TL("Class"), b - 1)));
+		pRecord->Set_Value(1, Get_Result_Name(b, CSG_String::Format("%s %d", _TL("Class"), b - 2)));
 	}
 
 	if( !pProbabilities->Create(Get_System(), Attributes, 0, SG_DATATYPE_Float, true) || pProbabilities->Get_NZ() != m_Header.nBands - 2 )
