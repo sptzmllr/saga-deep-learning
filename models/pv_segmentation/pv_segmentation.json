@@ -37,7 +37,7 @@
 			"size"    : "245 MB",
 			"sha256"  : "e5f1a6aa12725561019ffd903f51275e85a69625722ed30c384b0425ff2d65b5",
 			"date"    : "2026-12-14",
-			"etag"    : "last-modified: Sat, 17 Oct 2026 21:51:50 GMT",
+			"etag"    : "\"md5:e1694b361bed12d3dd8ca544f38f2777\"",
 			"format"  : "pickled pytorch model",
 			"load"    : "weights_only",
 			"license" : "CC-BY-4.0"
